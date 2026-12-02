@@ -1,6 +1,7 @@
 from sqlalchemy import func, extract
 from models.Finance.Incomes import Income
 from models.Finance.Expenses import Expense
+from models.Finance.ExpenseType import ExpenseType
 from models.core.Categories import Category
 from models.core.CategoryStandard import CategoryStandard
 
@@ -82,7 +83,7 @@ class FinancialRepository:
         # =========================
         # יחס הוצאות מול הכנסה
         # =========================
-        # הקבועות זכו לשלב שלפניהם (שאין כסף פנוי), ואין להפחיתן שוב:
+        # הקבועות נבדקות ממילא בשלב שלמעלה (שאין כסף פנוי), ואין להפחית אותן שוב:
         # הוצאה של מחצית ההכנסה מתוך יתרה גמישה קטנה אינה "פי שניים מן
         # הפנוי", אלא משק בית שחי בחצי מהכנסתו.
         ratio = expenses / income
@@ -101,7 +102,36 @@ class FinancialRepository:
         else:
             score = 100
 
-        return round(score, 2)
+        # =========================
+        # הוצאות חד-פעמיות וחירום
+        # =========================
+        # "חד פעמית" ו"חירום" (כגון שמלה לחתונה או תיקון דוד) נרשמות
+        # פעם אחת ואינן מעידות על לחץ מתמשך. בלי ההפרדה הזו חודש עם
+        # הוצאה חד-פעמית אחת נראה כמו גירעון קבוע. הסכום מוגבל לחצי
+        # ההכנסה, כדי שלא ייעלם עומס אמיתי.
+        special = self.get_special_expenses(user_id, year, month)
+        if special > 0:
+            share = min(special, income * 0.5) / income
+            score -= share * 30
+
+        return round(max(0.0, min(100.0, score)), 2)
+
+    # ==========================================
+    # הוצאות מסוג "חד פעמית" או "חירום"
+    # ==========================================
+    def get_special_expenses(self, user_id, year, month):
+
+        return (
+            self.session.query(func.sum(Expense.amount))
+            .join(ExpenseType, Expense.expense_type_id == ExpenseType.expenseTypeId)
+            .filter(
+                Expense.user_id == user_id,
+                ExpenseType.expenseTypeName.in_(["חד פעמית", "חירום"]),
+                extract("year", Expense.date) == year,
+                extract("month", Expense.date) == month
+            )
+            .scalar()
+        ) or 0
 
     # ==========================================
     # קטגוריות לניתוח לחץ קצר טווח

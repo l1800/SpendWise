@@ -160,8 +160,9 @@ class HealthScoreTest(unittest.TestCase):
 class _PressureRepo(FinancialRepository):
     """FinancialRepository בלי מסד נתונים: הסכומים נקבעים מראש."""
 
-    def __init__(self, income, expenses, fixed):
+    def __init__(self, income, expenses, fixed, special=0):
         self._values = (income, expenses, fixed)
+        self._special = special
 
     def get_total_income(self, user_id, year, month):
         return self._values[0]
@@ -172,12 +173,15 @@ class _PressureRepo(FinancialRepository):
     def get_fixed_costs(self, user_id, year, month):
         return self._values[2]
 
+    def get_special_expenses(self, user_id, year, month):
+        return self._special
+
 
 class FinancialPressureTest(unittest.TestCase):
     """לחץ 0 = קל, 100 = קריטי; היחס הוא הוצאות לחודש מול הכנסה."""
 
-    def _pressure(self, income, expenses, fixed=0):
-        return _PressureRepo(income, expenses, fixed).get_financial_pressure(1, 2026, 11)
+    def _pressure(self, income, expenses, fixed=0, special=0):
+        return _PressureRepo(income, expenses, fixed, special).get_financial_pressure(1, 2026, 11)
 
     def test_half_income_spent_is_low(self):
         self.assertEqual(self._pressure(10_000, 5_000), 10)
@@ -198,6 +202,19 @@ class FinancialPressureTest(unittest.TestCase):
 
     def test_fixed_costs_above_income_is_critical(self):
         self.assertEqual(self._pressure(5_000, 5_000, fixed=6_000), 100)
+
+    def test_one_time_expense_lowers_pressure(self):
+        # אותה הוצאה בדיוק, אך מחציתה חד-פעמית (חתונה, תיקון דוד):
+        # 50% מההכנסה × 30 = 15 נקודות פחות.
+        self.assertEqual(self._pressure(10_000, 11_000, special=5_000), 65)
+
+    def test_huge_one_time_expense_does_not_erase_real_overload(self):
+        # גם כשהוצאה חד-פעמית גדולה מההכנסה — ההנחה מוגבלת לחצי הכנסה:
+        # 100 - 15 = 85, ולא יורדת עד אפס.
+        self.assertEqual(self._pressure(10_000, 20_000, special=20_000), 85)
+
+    def test_no_one_time_expense_is_unchanged(self):
+        self.assertEqual(self._pressure(10_000, 11_000), self._pressure(10_000, 11_000, special=0))
 
 
 class _StaticSpike:
