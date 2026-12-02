@@ -9,6 +9,7 @@ from controller.system.AdminAnalytics import _health_score, _band
 from services.Finance.CategoryBehaviorService import CategoryBehaviorService
 from services.Finance.FinancialStressService import FinancialStressService
 from services.Finance.FinancialHealthService import FinancialHealthService
+from repositories.Finance.FinancialRepository import FinancialRepository
 
 
 class _FakeRepo:
@@ -154,6 +155,49 @@ class HealthScoreTest(unittest.TestCase):
         svc = self._service(0, 0, 0)
         text = svc.calculate_financial_score(1, 2026, 11)["explanation"]
         self.assertTrue(text)
+
+
+class _PressureRepo(FinancialRepository):
+    """FinancialRepository בלי מסד נתונים: הסכומים נקבעים מראש."""
+
+    def __init__(self, income, expenses, fixed):
+        self._values = (income, expenses, fixed)
+
+    def get_total_income(self, user_id, year, month):
+        return self._values[0]
+
+    def get_total_expenses(self, user_id, year, month):
+        return self._values[1]
+
+    def get_fixed_costs(self, user_id, year, month):
+        return self._values[2]
+
+
+class FinancialPressureTest(unittest.TestCase):
+    """לחץ 0 = קל, 100 = קריטי; היחס הוא הוצאות לחודש מול הכנסה."""
+
+    def _pressure(self, income, expenses, fixed=0):
+        return _PressureRepo(income, expenses, fixed).get_financial_pressure(1, 2026, 11)
+
+    def test_half_income_spent_is_low(self):
+        self.assertEqual(self._pressure(10_000, 5_000), 10)
+
+    def test_exactly_income_spent_is_high_but_not_critical(self):
+        self.assertEqual(self._pressure(10_000, 10_000), 80)
+
+    def test_overspending_above_income_is_critical(self):
+        self.assertEqual(self._pressure(10_000, 12_000), 100)
+
+    def test_high_spending_with_large_fixed_costs_is_not_critical(self):
+        # 9,000 קבועות ו-1,000 גמישות מתוך 10,000: היתרה הגמישה היא 1,000,
+        # אבל ההוצאה הכוללת שווה להכנסה — לא קריטי.
+        self.assertEqual(self._pressure(10_000, 10_000, fixed=9_000), 80)
+
+    def test_no_income_is_critical(self):
+        self.assertEqual(self._pressure(0, 500), 100)
+
+    def test_fixed_costs_above_income_is_critical(self):
+        self.assertEqual(self._pressure(5_000, 5_000, fixed=6_000), 100)
 
 
 class _StaticSpike:

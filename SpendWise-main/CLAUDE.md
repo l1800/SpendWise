@@ -183,7 +183,7 @@
 - ✅ **`Monthly_Expenses_Summary`** — הקבצים המסומנים כ-Deleted הוסרו.
 
 ### בדיקות
-- `python -m unittest discover -s tests -t .` — 18 בדיקות יחידה ללא מסד נתונים
+- `python -m unittest discover -s tests -t .` — 24 בדיקות יחידה ללא מסד נתונים
 - GitHub Actions: `.github/workflows/tests.yml` (התהליך של PyPI הוסר — הפרויקט אינו חבילה)
 
 ---
