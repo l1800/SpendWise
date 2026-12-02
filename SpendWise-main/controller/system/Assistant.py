@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from db_connection import SessionLocal
 from models.core.Categories import Category
@@ -82,12 +82,14 @@ def ask():
             "suggestions": suggested_questions(),
         }), 200
 
-    except Exception as error:  # noqa: BLE001 — מחזירים שגיאה ידידותית למשתמש
+    except Exception:  # noqa: BLE001 — מחזירים שגיאה ידידותית למשתמש
         session.rollback()
+        # פרטי השגיאה נכתבים ללוג של השרת בלבד. הטקסט של חריגה עלול לכלול
+        # שמות טבלאות ועמודות — ואין סיבה לחשוף את מבנה המסד למשתמש.
+        current_app.logger.exception("שגיאה בעוזר החכם")
         return jsonify({
             "kind": "error",
-            "answer": "מצטערת, משהו השתבש בשליפת הנתונים. אפשר לנסות שוב?",
-            "detail": str(error),
+            "answer": "משהו השתבש בשליפת הנתונים. אפשר לנסות שוב?",
         }), 500
 
     finally:
