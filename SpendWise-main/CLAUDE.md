@@ -183,12 +183,15 @@
 - ✅ **`Monthly_Expenses_Summary`** — הקבצים המסומנים כ-Deleted הוסרו.
 
 ### בדיקות
-- `python -m unittest discover -s tests -t .` — 75 בדיקות
+- `python -m unittest discover -s tests -t .` — 88 בדיקות
   - `tests/test_financial_health.py` — 30 בדיקות שירותים, בלי מסד נתונים ובלי רשת
   - `tests/test_assistant_engine.py` — 32 בדיקות מנוע העוזר החכם: זיהוי כוונה,
     זיהוי קטגוריה (כולל מוספיות ושמות חלקיים), טווחי זמן ומילוט. בלי מסד ובלי רשת.
-  - `tests/test_api_access.py` — 13 בדיקות גישה לנתיבי ה-API (התחברות, הרשאות,
-    נתיבים מרכזיים). דורשות מסד ובמחשב המפתח רצות; ב-CI מדלגות על עצמן.
+  - `tests/test_budget_coverage.py` — 6 בדיקות לוגיקת כיסוי התקציב: תקרת
+    החיוני לפי נפשות, הגנת הוצאות קבועות ומסגרת התכנית. בלי מסד ובלי רשת.
+  - `tests/test_api_access.py` — 20 בדיקות גישה לנתיבי ה-API (התחברות, הרשאות,
+    deny-by-default, משק בית של אחר → 403, קלט פגום → 400). דורשות מסד ובמחשב
+    המפתח רצות; ב-CI מדלגות על עצמן.
 - GitHub Actions: `.github/workflows/tests.yml` (התהליך של PyPI הוסר — הפרויקט אינו חבילה)
 
 ---
@@ -217,6 +220,13 @@
 ---
 
 ## 🔑 מודלים מרכזיים — שדות חשובים
+
+### הרשאות — `controller/core/auth_controller.py`
+`register_auth_middleware` פועל לפי **סגור כברירת מחדל**: נתיב שאינו רשום
+ב-`admin_endpoints` או ב-`household_endpoints` מקבל 403 למשתמש מחובר.
+נתיב חדש צריך להירשם במפורש באחת הקבוצות. גישה למשק בית של אחר
+(ב-`view_args`, ב-`?user_id` או ב-JSON) מוחזרת כ-403, ו-`user_id`
+שאינו מספרי — 400.
 
 ### `CategoryStandard` (`Category_Standards`)
 קובע את ה"נורמה" לכל קטגוריה:
