@@ -106,6 +106,12 @@ def _answer_data(decision: dict, user, session) -> tuple[str, str]:
     user_id = user.user_id
     year, month = engine.resolve_period(scope)
 
+    # "השנה האחרונה" משתרעת על שנים עשר חודשים, ולא על חודש אחד.
+    # סוכמים את החודשים דרך אותו שירות חודשי, ולכן מוצג ממוצע חודשי
+    # לצד הסכום הכולל — אחרת "הוצאנו 120,000 ש"ח" נשמע כמו חודש אחד.
+    if scope == "last_year":
+        return _last_year_summary(session, user_id, intent_id, decision), "data"
+
     if intent_id == "data_net_budget":
         return _net_budget(session, user_id, year, month), "data"
 
@@ -146,6 +152,90 @@ def _answer_data(decision: dict, user, session) -> tuple[str, str]:
         return _cut_ranking(session, user_id, year, month), "data"
 
     return engine.clarify_answer({"alternatives": []}), "clarify"
+
+
+# סוגי נתון שהם תמצית של חודש אחד (מצב, לחץ, התראות, דירוג לקיצוץ).
+# עליהם "השנה האחרונה" אינה תשובה, ולכן מסבירים שהוטו לתקופה חודשית.
+_MONTH_ONLY_INTENTS = {
+    "data_overview", "data_stress", "data_alerts", "data_cut_ranking", "data_net_budget",
+}
+
+
+def _last_year_summary(
+    session, user_id: int, intent_id: str, decision: dict
+) -> str:
+    """תשובה על שאלה שמשתרעת על שנה שלמה — שנים עשר חודשים אחורה.
+
+    מחברים את החודשים דרך השירות החודשי, כי אין שרות שנתי. עבור הוצאות
+    והכנסות זה מדויק; עבור נתון חודשי-במהותו מחזירים תשובה חודשית עם
+    הסבר מפורש, כדי לא להציג מספר חסר משמעות.
+    """
+    scope = "last_year"
+    months = engine.period_months(scope)
+    label = f"{engine.month_label(months[0][0], months[0][1])} עד {engine.month_label(months[-1][0], months[-1][1])}"
+
+    if intent_id in _MONTH_ONLY_INTENTS:
+        year, month = engine.resolve_period("current")
+        answer, _kind = _answer_data({**decision, "scope": "current"}, g.current_user, session)
+        return (
+            f"נתון זה מתאר חודש בודד — הנה המצב של {engine.month_label(year, month)}:\n\n"
+            + answer
+        )
+
+    if intent_id == "data_income_total":
+        service = BudgetService(BudgetRepository(session))
+        total = sum(
+            (service.calculate_net_budget(user_id, year, month).get("total_income") or 0)
+            for year, month in months
+        )
+        return (
+            f"**סך ההכנסות — {label}**\n\n"
+            f"• סה\"כ הכנסות: {engine.money(total)}\n"
+            f"• בממוצע לחודש: {engine.money(total / len(months))}"
+        )
+
+    # ברירת מחדל — הוצאות לפי קטגוריה (וכוונות נתון אחרות שנענות בחודשיים)
+    service = BudgetService(BudgetRepository(session))
+    per_category: dict[str, float] = {}
+    essential = non_essential = 0.0
+    for year, month in months:
+        result = service.get_monthly_expenses_by_category(user_id, year, month)
+        for item in result.get("categories", []):
+            name = item.get("category_name", "ללא שם")
+            per_category[name] = per_category.get(name, 0.0) + (item.get("total_amount") or 0)
+        essential += result.get("essential_total") or 0
+        non_essential += result.get("non_essential_total") or 0
+
+    total = sum(per_category.values())
+    hint = decision.get("category_hint")
+    if hint:
+        matched = [
+            (name, amount) for name, amount in per_category.items()
+            if engine.normalize(name) == engine.normalize(hint)
+        ]
+        if matched:
+            name, amount = matched[0]
+            return (
+                f"**{name} — {label}**\n\n"
+                f"• הוצאות בשנה: {engine.money(amount)}\n"
+                f"• בממוצע לחודש: {engine.money(amount / len(months))}"
+            )
+        return (
+            f"ב{label} לא נרשמו הוצאות בקטגוריית {hint}.\n"
+            "אפשר לשאול על קטגוריה אחרת או על סך ההוצאות."
+        )
+
+    rows = "\n".join(
+        f"• {name}: {engine.money(amount)}"
+        for name, amount in sorted(per_category.items(), key=lambda pair: pair[1], reverse=True)[:10]
+    )
+    return (
+        f"**ההוצאות שלך — {label}**\n\n"
+        f"{rows}\n\n"
+        f"• סה\"כ הוצאות: {engine.money(total)}\n"
+        f"• בממוצע לחודש: {engine.money(total / len(months))}\n"
+        f"• חיוניות: {engine.money(essential)} · שאינן חיוניות: {engine.money(non_essential)}"
+    )
 
 
 def _net_budget(session, user_id: int, year: int, month: int) -> str:

@@ -50,6 +50,16 @@ class TimeScopeTest(unittest.TestCase):
         self.assertEqual(months[0], (2025, 4))
         self.assertEqual(months[-1], (2026, 3))
 
+    def test_last_year_resolves_to_the_current_month_as_its_last_month(self):
+        # "בשנה האחרונה" מסתיימת בחודש הנוכחי — לא בשנה קלנדרית קודמת
+        self.assertEqual(engine.resolve_period("last_year", date(2026, 5, 1)), (2026, 5))
+
+    def test_last_year_crosses_year_boundary(self):
+        months = engine.period_months("last_year", date(2026, 1, 20))
+
+        self.assertEqual(months[0], (2025, 2))
+        self.assertEqual(months[-1], (2026, 1))
+
     def test_three_months_starts_three_months_before_now(self):
         start, end = engine.period_range("last_3", date(2026, 2, 15))
 
