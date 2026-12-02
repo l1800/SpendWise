@@ -146,6 +146,27 @@ class CategoryHintTest(unittest.TestCase):
     def test_returns_none_for_unknown_category(self):
         self.assertIsNone(engine.extract_category_hint("כמה הוצאנו על טיסות?", CATEGORIES))
 
+    def test_finds_long_category_name_from_short_name(self):
+        # "צדקה" הוא שם חלקי של "צדקה ומעשרות" — והמילון מכיר את השם המלא
+        self.assertEqual(
+            engine.extract_category_hint("כמה נתנו לצדקה?", CATEGORIES), "צדקה ומעשרות"
+        )
+
+    def test_finds_synonym_of_the_user_category(self):
+        # הקטגוריה אצל המשתמש נקראת בשם הרשמי של המילון, והמילה "אוכל" שייכת אליה
+        categories = ["מזון וסופרמרקט", "שכירות / משכנתא"]
+        self.assertEqual(
+            engine.extract_category_hint("כמה הוצאנו על אוכל?", categories),
+            "מזון וסופרמרקט",
+        )
+        self.assertEqual(
+            engine.extract_category_hint("כמה עלה לנו שכר דירה?", categories),
+            "שכירות / משכנתא",
+        )
+
+    def test_does_not_invent_category_that_does_not_exist(self):
+        self.assertIsNone(engine.extract_category_hint("מה עם אוכל בחוץ?", CATEGORIES))
+
 
 if __name__ == "__main__":
     unittest.main()

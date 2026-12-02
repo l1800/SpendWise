@@ -374,6 +374,41 @@ _GENERIC_CATEGORY_WORDS = {
 }
 
 
+def _match_alias_category(key: str, available: dict[str, str]) -> str | None:
+    """מוצא לאיזו קטגוריה אמיתית של המשתמש שייך שם הקטגוריה שבמילון.
+
+    ההתאמה בכמה שלבים, מהמדויק לרופף:
+      1. שם זהה לחלוטין — "מזון וסופרמרקט".
+      2. אותה קבוצת מילים — "שכירות / משכנתא" מול "שכירות ומשכנתא"
+         (סימני הפיסוק הוסרו בנרמול, וה"/" הפך לרווח).
+      3. שם קצר של קטגוריה אמיתית שמוכל כולו בשם המילון — "צדקה"
+         מול "צדקה ומעשרות". כל מילות השם הקצר חייבות להופיע,
+         וצריך להיות לפחות שם כזה שונה מהמפתח עצמו — כדי שמילון
+         לא "ייגנוב" קטגוריה אחרת בהתאמת חלק.
+    """
+    key_norm = normalize(key)
+    if key_norm in available:
+        return available[key_norm]
+
+    key_words = frozenset(key_norm.split(" "))
+    for official_norm, official in available.items():
+        if frozenset(official_norm.split(" ")) == key_words:
+            return official
+
+    key_set = set(key_words)
+    best, best_len = None, 0
+    for official_norm, official in available.items():
+        words = official_norm.split(" ")
+        if (
+            len(words) >= 2
+            and official_norm != key_norm
+            and len(official_norm) > best_len
+            and set(words) <= key_set
+        ):
+            best, best_len = official, len(official_norm)
+    return best
+
+
 def _alias_map(known_categories: list[str]) -> dict[str, str]:
     """בונה מפה מביטוי שהמשתמש אמר אל השם הרשמי של הקטגוריה.
 
@@ -399,7 +434,7 @@ def _alias_map(known_categories: list[str]) -> dict[str, str]:
 
     # 2. מילים נרדפות — רק כשהקטגוריה קיימת אצלנו ולא כשם של קטגוריה אחרת
     for official_norm, aliases in CATEGORY_ALIASES.items():
-        official = available.get(normalize(official_norm))
+        official = _match_alias_category(official_norm, available)
         if not official:
             continue  # הקטגוריה לא קיימת אצל המשתמש הזה — לא ממציאים
         for alias in aliases:
