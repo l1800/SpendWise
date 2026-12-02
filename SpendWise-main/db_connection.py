@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 SERVER = os.environ.get("SPENDWISE_DB_SERVER", "localhost")
-DATABASE ='smart_Encomy'
+DATABASE = os.environ.get("SPENDWISE_DB_NAME", "smart_Encomy")
 DRIVER = 'ODBC Driver 17 for SQL Server'
 
 connection_string = os.environ.get("SPENDWISE_DATABASE_URL") or (
