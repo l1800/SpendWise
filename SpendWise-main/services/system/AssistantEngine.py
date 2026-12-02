@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import calendar
 import re
 from datetime import date
 
@@ -187,6 +188,54 @@ _KEYWORD_STOPWORDS = {
     "מה", "מהי", "איך", "כמה", "שלי", "שלנו", "שלו", "שלה",
     "יש", "לי", "לנו", "ליי", "אני", "הוא", "היא",
 }
+
+
+# ==========================================================
+# מוספיות עבריות (ו', ה', ב', כ', ל', מ', ש')
+# ==========================================================
+
+# אותיות השימוש שנדבקות לתחילת המילה: "על המזון", "במזון", "למזון",
+# "שהמזון". בלי טיפול בהן, המשתמש שכותב "במזון" מפסיד את זיהוי
+# הקטגוריה, והמשתמש ששואל "כמה הוצאנו" לא מזוהה מפני שהמילה בהודעה
+# היא "הוצאנו" והביטוי במילון הוא "הוצאנו" — אבל "ומה הוצאנו" לבדה
+# כבר אינה נתפסת.
+_PREFIX_LETTERS = "והבכלמשׁ"
+
+
+# מילים שמתחילות באות שימוש אבל אינן מילה + מוספית — אין להסיר מהן
+# כלום. אחרת "בית" היה הופך ל"ית", ו"למה" ל"מה".
+_PREFIX_PROTECTED = {
+    "למה", "לפי", "לכל", "לכם", "להם", "לכן", "לפני", "למידה", "למשל",
+    "בין", "בלי", "בתוך", "בשביל", "בגלל", "בעד", "בערך", "בכל",
+    "כמה", "כמו", "כאן", "כדי", "כלל", "כללי", "כרגע", "כבר",
+    "מיד", "מכל", "מכלול", "מה", "מי", "מאוד", "מותר",
+    "וגם", "הוא", "היא", "הם", "הן",
+}
+
+
+def _strip_prefix(token: str) -> str:
+    """מסיר מוספיות עבריות מתחילת המילה, אחת או שתיים לכל היותר.
+
+    "שבמזון" → "מזון", "והמזון" → "מזון", "למזון" → "מזון".
+    לא נוגעים במילים מוגנות ("למה", "בין"), ובמילים קצרות מדי.
+    """
+    if token in _PREFIX_PROTECTED or len(token) <= 3:
+        return token
+    stripped = token
+    removed = 0
+    while removed < 2 and len(stripped) > 3 and stripped[0] in _PREFIX_LETTERS:
+        stripped = stripped[1:]
+        removed += 1
+    return stripped
+
+
+def stripped_tokens(tokens: list[str]) -> list[str]:
+    """מחזיר את ההודעה גם בצורתה בלי מוספיות, למקרה שהביטוי לא נמצא.
+
+    "כמה הוצאנו במזון" → "כמה הוצאנו מזון". משפחה בלבד — אין שינוי
+    במילון; מחליף את הטוקנים לפני חיפוש נוסף.
+    """
+    return [_strip_prefix(token) for token in tokens]
 
 
 _DEFINITE_ARTICLE = "ה"
@@ -456,7 +505,11 @@ def rank_topics(text: str) -> list[tuple[str, float]]:
 DATA_INTENTS = [
     {
         "id": "data_expenses_by_category",
-        "keywords": ["כמה הוצאתי", "כמה הוצאת", "כמה בזבזתי", "כמה בזבזת", "הוצאות לפי קטגוריה",
+        "keywords": ["כמה הוצאנו", "מה הוצאנו", "הוצאנו החודש", "הוצאתנו",
+                     "כמה יצא לנו", "מה יצא לנו", "לאן הולך הכסף", "להיכן הולך הכסף",
+                     "לאן הולכות ההוצאות", "על מה יוצא הכסף",
+                     "כמה הוציאה", "כמה הוציאו", "הוציאו החודש",
+                     "כמה הוצאתי", "כמה הוצאת", "כמה בזבזתי", "כמה בזבזת", "הוצאות לפי קטגוריה",
                      "על מה הוצאתי", "הוצאות החודש", "מה הוצאותיי", "הוצאותיי",
                      "כמה הוצאות", "מה ההוצאות שלי", "הוצאות בחודש", "על מה יצא לי",
                      "כמה הוצאות היו", "הוצאות היו לי", "אילו הוצאות", "מה היו ההוצאות",
@@ -562,7 +615,13 @@ def _phrase_matches(phrase: str, normalized: str, tokens: list[str]) -> bool:
         return False
     if _keyword_covered(phrase, tokens):
         return True
-    return _with_definite_article(phrase, tokens)
+    if _with_definite_article(phrase, tokens):
+        return True
+    # ניסיון שני — בלי מוספיות: "במזון" ו"על המזון" נתפסים כ"מזון".
+    bare = stripped_tokens(tokens)
+    if bare != tokens:
+        return _keyword_covered(phrase, bare) or _with_definite_article(phrase, bare)
+    return False
 
 
 def _score_data_intent(intent: dict, text: str) -> float:
@@ -887,8 +946,14 @@ HE_MONTHS = [
 
 
 def money(amount: float) -> str:
-    """מעצב סכום בשקלים עם הפרדת אלפים."""
-    return f"{round(amount or 0):,} ש\"ח"
+    """מעצב סכום בשקלים עם הפרדת אלפים.
+
+    עיגול חצי כלפי מעלה ולא round() של פייתון, שמעגל 2.5 ל-2 (לזוגי).
+    המשתמש רואה 2.5 ש"ח כ-3 ש"ח, לא כ-2.
+    """
+    value = amount or 0
+    rounded = int(value + 0.5) if value >= 0 else -int(-value + 0.5)
+    return f"{rounded:,} ש\"ח"
 
 
 def month_label(year: int, month: int) -> str:
@@ -897,19 +962,67 @@ def month_label(year: int, month: int) -> str:
     return f"{month}/{year}"
 
 
+def _add_months(year: int, month: int, delta: int) -> tuple[int, int]:
+    """מזיז (שנה, חודש) ב-delta חודשים, כולל מעבר שנה."""
+    index = (year * 12 + (month - 1)) + delta
+    return index // 12, index % 12 + 1
+
+
+def period_start(scope: str, today: date | None = None) -> date:
+    """היום הראשון של טווח הזמן — לתחילת החודש הראשון שבטווח."""
+    today = today or date.today()
+    offsets = {"previous": -1, "last_3": -2, "last_year": -11}
+    year, month = _add_months(today.year, today.month, offsets.get(scope, 0))
+    return date(year, month, 1)
+
+
+def period_months(scope: str, today: date | None = None) -> list[tuple[int, int]]:
+    """כל החודשים (שנה, חודש) בטווח, מהראשון לאחרון."""
+    today = today or date.today()
+    start_year, start_month = (period_start(scope, today).year,
+                               period_start(scope, today).month)
+    end_year, end_month = today.year, today.month
+    index_start = start_year * 12 + start_month - 1
+    index_end = end_year * 12 + end_month - 1
+    return [(index // 12, index % 12 + 1) for index in range(index_start, index_end + 1)]
+
+
+def period_end(scope: str, today: date | None = None) -> date:
+    """היום האחרון של טווח הזמן.
+
+    "חודש שעבר" ו"שלושת החודשים האחרונים" שנגמרו בחודש שעבר —
+    החודש השלם עד יומו האחרון. "החודש" ו"השנה האחרונה" — עד היום.
+    """
+    today = today or date.today()
+    if scope == "previous":
+        year, month = _add_months(today.year, today.month, -1)
+        return date(year, month, calendar.monthrange(year, month)[1])
+    return today
+
+
+def period_range(scope: str, today: date | None = None) -> tuple[date, date]:
+    """תחילת וסוף הטווח בפועל.
+
+    "החודש" — מתחילת החודש עד היום (חודש עתידי לא נכלל בנתונים).
+    "חודש שעבר" — החודש השלם. "השנה האחרונה" — 12 חודשים שאחורה,
+    כולל החודש הנוכחי; **אינה** שנה קלנדרית (ינואר עד דצמבר).
+    """
+    return period_start(scope, today), period_end(scope, today)
+
+
 def resolve_period(scope: str, today: date | None = None) -> tuple[int, int]:
-    """ממיר טווח זמן לשנה ולחודש בפועל."""
+    """החודש האחרון בטווח — שנה וחודש.
+
+    לתקציב ולדוחות חודשיים משתמשים בחודש הנוכחי ("החודש" → החודש
+    הזה, "חודש שעבר" → הקודם, "שנה האחרונה" → גם החודש הזה, כי הוא
+    האחרון בטווח). סכימה על שנים שלמות — דרך period_months.
+    """
     today = today or date.today()
     year, month = today.year, today.month
     if scope == "previous":
-        month -= 1
-        if month == 0:
-            month, year = 12, year - 1
+        year, month = _add_months(year, month, -1)
     elif scope == "last_3":
-        month -= 2
-        while month < 1:
-            month += 12
-            year -= 1
+        year, month = _add_months(year, month, -2)
     return year, month
 
 
