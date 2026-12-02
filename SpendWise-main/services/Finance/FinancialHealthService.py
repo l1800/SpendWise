@@ -28,13 +28,16 @@ class FinancialHealthService:
 
         m = self.get_metrics(user_id, year, month)
 
-        score = (
+        # כל מרכיב הוא מדד לחץ (גבוה = רע), ולכן השדה "ציון" כאן הוא בפועל
+        # "ציון לחץ": 0 = רגוע, 100 = קריטי. מתחתיו התגים.
+        # לחץ נמוך = סיכון נמוך. יש לתעד זאת בכל מקום שקורא לשדה.
+        risk = (
             m["spike"] * 0.20 +
             m["behavior"] * 0.50 +
             m["budget"] * 0.30
         )
 
-        score = max(0, min(100, int(score)))
+        score = max(0, min(100, int(round(risk))))
 
         if score < 30:
             status = "סיכון נמוך"
