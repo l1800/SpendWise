@@ -123,9 +123,13 @@ def home():
 # Run Server
 # ==========================================
 if __name__ == "__main__":
+    # debug=True מפעיל את debugger של Werkzeug, שנותן הרצת קוד למי שיש לו
+    # גישה לפורט. במחשב של המפתח זה נוח; ברשת הבית או בשרת — זו סכנה.
+    # ברירת המחדל היא כבוי, והמפתח מדליק במפורש: SPENDWISE_DEBUG=1.
+    debug = os.environ.get("SPENDWISE_DEBUG", "0") == "1"
     app.run(
         host="0.0.0.0",
         port=5000,
-        debug=True
+        debug=debug
 
     )
