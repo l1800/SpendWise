@@ -134,9 +134,7 @@ class BudgetBuilderService:
                 b["cut_amount"] += extra_cut
                 b["planned_amount"] = round(b["planned_amount"], 2)
                 b["cut_amount"] = round(b["cut_amount"], 2)
-                b["cut_percent"] = self._calc_cut_percent(b["cut_amount"], b["current_amount"])
-                b["status"] = self._calc_status(b, b["cut_amount"])
-                b["note"] = self._build_note(b, b["cut_amount"], b["cut_percent"])
+                self._refresh_status_and_note(b)
                 deficit -= extra_cut
                 adjusted = True
 
@@ -156,10 +154,8 @@ class BudgetBuilderService:
                 for b in self._cuttable(budget):
                     new_planned = round(b["planned_amount"] * scale, 2)
                     b["cut_amount"] = round(b["cut_amount"] + b["planned_amount"] - new_planned, 2)
-                    b["cut_percent"] = self._calc_cut_percent(b["cut_amount"], b["current_amount"])
                     b["planned_amount"] = new_planned
-                    b["status"] = self._calc_status(b, b["cut_amount"])
-                    b["note"] = self._build_note(b, b["cut_amount"], b["cut_percent"])
+                    self._refresh_status_and_note(b)
                 adjusted = True
 
         # ---------------------------------------------------
@@ -376,12 +372,20 @@ class BudgetBuilderService:
     # =========================
     # NOTE — הסבר טקסטואלי
     # =========================
-    def _build_note(self, item, cut_amount, effective_pct):
+    def _build_note(self, item, cut_amount, effective_pct, status=None):
         """
         בונה טקסט הסבר בעברית לכל קטגוריה.
+
+        status — הסטטוס שנקבע בפועל בקטגוריה. חשוב להעביר אותו ולא לגזור
+        שוב מ-_calc_status, אחרת סטטוס "covered" (קבועה שהורחבה המסגרת
+        בגללה) נדרס חזרה ל-"protected" וההסבר מפסיק להתאים למצב האמיתי.
         """
 
-        status = self._calc_status(item, cut_amount)
+        if status is None:
+            status = self._calc_status(item, cut_amount)
+
+        if status == "covered":
+            return "הוצאה קבועה — לא קוצצה (מסגרת התקיימה גם בגירעון)"
 
         if status == "protected":
             if item.get("is_fixed_cost"):
@@ -401,6 +405,12 @@ class BudgetBuilderService:
             return "הוקצה 0% קיצוץ — הקטגוריה נותרה ללא שינוי"
 
         return "ללא שינוי"
+
+    def _refresh_status_and_note(self, b):
+        """סנכרון הסטטוס וההסבר של קטגוריה אחרי שינוי ב-planned_amount."""
+        b["cut_percent"] = self._calc_cut_percent(b["cut_amount"], b["current_amount"])
+        b["status"] = self._calc_status(b, b["cut_amount"])
+        b["note"] = self._build_note(b, b["cut_amount"], b["cut_percent"], b["status"])
 
     # =========================
     # WARNINGS
