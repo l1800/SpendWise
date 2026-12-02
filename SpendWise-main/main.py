@@ -114,8 +114,6 @@ app.register_blueprint(admin_analytics_bp)
 app.register_blueprint(assistant_bp)
 register_auth_middleware(app)
 
-print(app.url_map)
-
 @app.route('/')
 def home():
     return "Server is running!"
