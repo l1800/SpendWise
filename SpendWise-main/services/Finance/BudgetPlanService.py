@@ -24,7 +24,12 @@ class BudgetPlanService:
         self.budget_plan_repository = budget_plan_repository
         self.financial_health_service = financial_health_service
         self.user_repository = user_repository
-    def build_plan(self, user_id, year, month):
+    def build_plan(self, user_id, year, month, persist=True):
+        """מחשב תכנית חודשית.
+
+        persist=False משחזר את התכנית בלי לדרוס את השמורה ובלי להריץ
+        את שלב ההתראות — לקריאה בלבד ממסכים אחרים.
+        """
 
         # =========================
         # STEP 1 — NET BUDGET
@@ -107,9 +112,10 @@ class BudgetPlanService:
         # =========================
         # STEP 5.5 — SAVE PLAN TO DB
         # =========================
-        self.budget_plan_repository.save_plan_for_month(
-            user_id, year, month, plan
-        )
+        if persist:
+            self.budget_plan_repository.save_plan_for_month(
+                user_id, year, month, plan
+            )
 
         # =========================
         # STEP 6 —  TEXT LAYER
@@ -140,9 +146,10 @@ class BudgetPlanService:
         early_warning = self.early_warning_service.check_spending_vs_budget(
             user_id, year, month, plan
         )
-        self.early_warning_service.persist_alerts(
-            user_id, year, month, early_warning
-        )
+        if persist:
+            self.early_warning_service.persist_alerts(
+                user_id, year, month, early_warning
+            )
 
         # =========================
         # RESPONSE

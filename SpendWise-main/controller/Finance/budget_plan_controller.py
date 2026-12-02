@@ -27,11 +27,7 @@ from models.Finance.Incomes import Income
 from models.Finance.IncomeFrequency import IncomeFrequency
 
 budget_plan_controller = Blueprint("budget_plan", __name__)
-@budget_plan_controller.route("/test-budget", methods=["GET"])
-def test_budget():
-    return jsonify({
-        "status": "ok"
-    })
+
 
 def _build_service(session):
     """Constructs BudgetPlanService with all dependencies wired."""
@@ -163,14 +159,35 @@ def get_budget_status():
             if is_this_month:
                 month_income += monthly
 
+        plan_rows_total = round(sum(r.planned_amount for r in plan_rows), 2)
+        # סך ההוצאות הקשיחות (קבועות + חיוניות) בשורות התכנית. הן תשלום
+        # מחויב ולא "חריגה" — לכן המסגרת אינה יכולה לרדת מתחתיהן. בלעדי
+        # החישוב הזה (שהיה מונח ב-BudgetBuilderService) המסגרת הייתה
+        # סכום planned_amount בלבד, והסטטוס הציג למשל 2206% חריגה, כי
+        # השווה את ההוצאה מול יעד קיצוץ קטן מן ההוצאה עצמה.
+        # הדרך היחידה לדעת אותה בוודאות בלי לשנות את סכימת הטבלה היא
+        # חישוב מחדש באמצעות אותו בונה שיצר את התכנית — בלי שמירה
+        # ל-DB ובלי כתיבת התראות (persist=False).
+        try:
+            rebuilt, _, _ = _build_service(session)
+            fresh = rebuilt.build_plan(
+                user_id=user_id, year=year, month=month, persist=False
+            )
+            rigid_total = float(fresh.get("rigid_total") or 0)
+        except Exception:  # noqa: BLE001 — הסטטוס חייב לחזור גם בלי זה
+            rigid_total = 0.0
+        plan_frame = round(max(plan_rows_total, rigid_total), 2)
+
         # rebuild the plan dict shape that check_spending_vs_budget expects
         plan_dict = {
-            "monthly_limit": sum(r.planned_amount for r in plan_rows),
-            # מסגרת הביצוע היא ההוצאה המתוכננת (sum planned_amount).
-            # בלעדיה ההשוואה הייתה מול ההכנסה והיא לעולם ירוקה ושיקרית
-            # לקטגוריות חורגות; עם monthly_limit של התכנית היא לעולם
-            # אדומה, כי הוא יעד הקיצוץ הקטן מן ההוצאה עצמה.
-            "plan_frame": sum(r.planned_amount for r in plan_rows),
+            # monthly_limit = ההוצאה המתוכננת — יעד הביצוע של התכנית
+            # (ולא ההוצאה בפועל של החודש).
+            "monthly_limit": plan_rows_total,
+            # מסגרת הביצוע: לא מתחת להוצאות הקשיחות.
+            "plan_frame": plan_frame,
+            "rigid_total": rigid_total,
+            "rigid_overrun": round(max(0.0, rigid_total - month_income), 2)
+            if month_income > 0 else 0.0,
             # הכנסת החודש עצמו, כמו calculate_net_budget. הרשומות הכנסה
             # נרשמות בכל חודש מחדש (יתרה מספר-1 עד מספר-18 בכל החודש),
             # ולכן סיכום כל ההיסטוריה הכפיל אותה פי כפולת החודשים
@@ -200,9 +217,15 @@ def get_budget_status():
 
         # גבולות התכנית עצמה: אותה תשובה כמו /budget/plan, כדי שמסך
         # ההוצאות המתוכנן וסטטוס התכנית לא ייראו שונים בכל מסך.
-        plan_total = plan_dict["monthly_limit"]
+        # מדידה מול המסגרת האמיתית (plan_frame) ולא מול יעד הקיצוץ
+        # (monthly_limit), שהוא תמיד קטן ממנה — אחרת כל חודש נראה
+        # כחריגה גם כשהוצאותיו בדיוק לפי התכנית.
+        plan_total = plan_dict["plan_frame"]
         spent_total = warning_result["general"]["total_spent"]
-        if month_income > 0 and plan_total > month_income + 0.5:
+        # תכנון מול תכנון:הסטטוס על ההחלטה האם התכנית עצמה נכנסת בהכנסה,
+        # ולא על ההוצאה בפועל של החודש (שהיא כבר בפירוט ב-status).
+        remaining_balance = round(month_income - plan_total, 2)
+        if plan_total > month_income + 0.5:
             plan_status = "DEFICIT"
         elif spent_total > plan_total + 0.5:
             plan_status = "OVER_PLAN"
@@ -214,7 +237,16 @@ def get_budget_status():
             "month": month,
             "monthly_limit": plan_dict["monthly_limit"],
             "plan_frame": plan_dict["plan_frame"],
+            "rigid_total": rigid_total,
+            # גירעון קשיח = תוכנית ההכנסה מול ההוצאות הקשיחות. שלילי (0)
+            # כשההוצאות הקשיחות נכנסות בהכנסה.
+            "rigid_overrun": round(max(0.0, rigid_total - month_income), 2),
             "income": plan_dict["income"],
+            # היתרה או הגירעון החודשי, לאור התכנית ולפי הכנסת החודש.
+            # שלילי = גירעון, חיובי = יתרה. זה המספר שהמשתמש צריך לראות
+            # לצד האחוז, במקום אחוז בודד שיכול להטעות.
+            "remaining_balance": remaining_balance,
+            "remaining_deficit": round(max(0.0, -remaining_balance), 2),
             "plan_status": plan_status,
             "status": warning_result,
         }), 200

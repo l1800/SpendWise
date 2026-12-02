@@ -116,9 +116,13 @@ class EarlyWarningService:
         if budget_used_pct > 100:
             general_status = "DANGER"
             general_severity = "HIGH"
+            # לצד האחוז מציגים גם את הסכום מול המסגרת: אחוז של 2206%
+            # לבדו אינו ניתן לקריאה, ואף נגרם כולו מהוצאות קבועות שאינן
+            # ניתנות לקיצוץ. המסגרת כאן היא הסכום שהאחוז נמדד מולו.
             general_message = (
                 f"⚠️ חרגת מהתקציב החודשי! "
-                f"נוצלו {total_spent:.0f} ש״ח — {budget_used_pct:.0f}% מהתקציב."
+                f"נוצלו {total_spent:.0f} ש״ח מתוך מסגרת {monthly_limit:.0f} ש״ח "
+                f"({budget_used_pct:.0f}% ניצול)."
             )
         elif budget_used_pct > days_elapsed_pct * 1.3:
             general_status = "WARNING"

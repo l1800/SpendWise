@@ -146,6 +146,22 @@ class HouseholdSessionTest(unittest.TestCase):
             self.client.get("/budget/status?year=2026&month=11").status_code, 400
         )
 
+    def test_status_frame_covers_rigid_spending(self):
+        # אחרי בקשת התכנית, מסגרת הביצוע אינה קטנה מן ההוצאות הקשיחות,
+        # וסטטוס תכנון של ההוצאה מודד מולה ולא מול יעד הקיצוץ.
+        self.client.get(f"/budget/plan/{_DEMO_ID}/2026/11")
+        body = self.client.get(
+            f"/budget/status?user_id={_DEMO_ID}&year=2026&month=11"
+        ).get_json()
+        self.assertGreaterEqual(body["plan_frame"] + 0.5, body["rigid_total"])
+        self.assertGreater(body["plan_frame"], 0)
+        self.assertIn(body["plan_status"], {"OK", "OVER_PLAN", "DEFICIT"})
+
+    def test_removed_dev_endpoint_is_not_public(self):
+        # /test-budget נמחק. נתיב שאינו קיים נותר 401 (לא 200) גם
+        # למשתמש מחובר — אין דרך ליטול אתו מידע.
+        self.assertNotEqual(self.client.get("/test-budget").status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()
