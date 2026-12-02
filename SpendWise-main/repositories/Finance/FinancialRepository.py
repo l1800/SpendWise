@@ -117,7 +117,8 @@ class FinancialRepository:
                 Expense.category_id,
                 func.sum(Expense.amount).label("current_month_amount"),
                 Category.category_name,
-                CategoryStandard.is_fixed_cost
+                CategoryStandard.is_fixed_cost,
+                CategoryStandard.is_essential
             )
             .join(Category, Expense.category_id == Category.category_id)
             .join(CategoryStandard, Category.category_id == CategoryStandard.category_id)
@@ -129,7 +130,8 @@ class FinancialRepository:
             .group_by(
                 Expense.category_id,
                 Category.category_name,
-                CategoryStandard.is_fixed_cost
+                CategoryStandard.is_fixed_cost,
+                CategoryStandard.is_essential
             )
             .all()
         )
@@ -158,7 +160,10 @@ class FinancialRepository:
                 "category_name": c.category_name,
                 "current_month_amount": c.current_month_amount or 0,
                 "previous_month_amount": prev_map.get(c.category_id, 0),
-                "is_essential": c.is_fixed_cost or False
+                # חיוניות ≠ קביעות: ארנונה ומזון הם חיוניים אך אינם קבועים,
+                # וניתוח הקפיצות חייב לדעת זאת כדי לא להתרים עליהם שלא לצורך.
+                "is_essential": c.is_essential or False,
+                "is_fixed_cost": c.is_fixed_cost or False,
             })
 
         return result
