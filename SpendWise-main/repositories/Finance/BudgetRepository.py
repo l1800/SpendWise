@@ -82,9 +82,13 @@ class BudgetRepository:
             # חיבור בין הוצאות לקטגוריה
             .join(Category, Expense.category_id == Category.category_id)
 
-            # חיבור לסטנדרט (חיוני / רצון)
-            .join(CategoryStandard,
-                  Category.category_id == CategoryStandard.category_id)
+            # חיבור לסטנדרט (חיוני / רצון).
+            # LEFT JOIN — קטגוריה שאין לה שורת סטנדרט עדיין קיימת בהוצאות,
+            # ואם נופלת מה-JOIN היא "נעלמת" גם מדירוג הקיצוץ וגם מסכומי
+            # החיוני/לא־חיוני. במקרה כזה היא נחשבת לא־חיונית (בלי קיצוץ
+            # קבוע) — ולא נעלמת בשקט.
+            .outerjoin(CategoryStandard,
+                       Category.category_id == CategoryStandard.category_id)
 
             # סינון לפי משתמש + חודש
             .filter(

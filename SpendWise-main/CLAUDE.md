@@ -157,7 +157,7 @@
 |---|-------------|------------|--------|
 | 12 | יצירת המלצות טקסט | `FinancialHealthService.build_explanation()` | 🟡 בסיסי |
 | 13 | הסבר חכם V1 | `build_smart_explanation()` | ✅ גמור |
-| 14 | הסבר חכם V2 | `build_smart_explanation_v2()` | 🟡 קיים, ריק |
+| 14 | הסבר חכם V2 | `build_smart_explanation_v2()` | ✅ גמור — ברירת המחדל |
 
 ### 🔵 שלב 6: מערכות מתקדמות
 
@@ -174,23 +174,17 @@
 
 ## ⚠️ בעיות ידועות
 
-### `main.py`
-- הקובץ במצב "בדיקות" — מכיל המון `import` כפולים ו־`test_allocate_edge_cases()` שרץ ב־`__main__`
-- ה-Flask app (החלק העליון) מושבת בהערה
-- צריך לנקות ולסדר מחדש
+הסעיפים הבאים כבר טופלו, ומובאים כאן לדוגמה בלבד:
 
-### `CutAllocation.py` (controller)
-- הקוד לא תואם לחתימה האמיתית של `calculate_total_cut_needed` — חסרים פרמטרים (`family_size`, `year`, `month`)
-- `CutAllocationService.__init__` מקבל 3 פרמטרים אבל ב-controller מועברים רק 2 (budget_service)
+- ✅ **`main.py`** — ה-import-ים הכפולים והבדיקות הוסרו; ה-Flask app פעיל.
+- ✅ **`CutAllocation.py` (controller)** — עובר פרמטרים מלאים ל-`calculate_total_cut_needed`
+  ו-3 פרמטרים ל-`CutAllocationService`, כחתימה בפועל.
+- ✅ **`CategoryBehaviorService`** — ייבוא אחד בלבד ב-`BehaviorStressService.py`.
+- ✅ **`Monthly_Expenses_Summary`** — הקבצים המסומנים כ-Deleted הוסרו.
 
-### Frontend
-- תלויות מתבנית ספרייה הוסרו מ־`client/package.json` (axios, redux, mobx, styled-components ועוד)
-
-### מודל `Monthly_Expenses_Summary`
-- הקובץ `Monthly_Expenses_Summary.py` ב-controller וב-DTO סומנו כ-Deleted ב-git status
-
-### `CategoryBehaviorService`
-- מייבא את עצמו פעמיים (`BehaviorStressService.py:1-2`)
+### בדיקות
+- `python -m unittest discover -s tests -t .` — 24 בדיקות יחידה ללא מסד נתונים
+- GitHub Actions: `.github/workflows/tests.yml` (התהליך של PyPI הוסר — הפרויקט אינו חבילה)
 
 ---
 

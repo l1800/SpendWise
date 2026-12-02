@@ -90,8 +90,16 @@ class BudgetBuilderService:
         # מתרחבת עד אליהן, והמשפחה מקבלת "גירעון קשיח" מפורש במקום
         # קיצוץ דמיוני של 100% בכל הקטגוריות באשר הן.
         # =========================
-        fixed_total = self._fixed_total(budget)
-        rigid_total = fixed_total + self._essential_spent(budget)
+        # הקבועות נמדדות בהוצאה בפועל (current_amount) ולא רק בתכנית:
+        # בקטגוריה קבועה שהתכנית שימרה כמות שהיא, planned == current; אבל
+        # CreatCategoryStandard מסמן לפעמים קבועה עם קיצוץ — ואז planned
+        # קטן מההוצאה, והתקרה הייתה קטנה מהתשלום שמשלמים באמת.
+        fixed_total = self._fixed_spent(budget)
+        # התקרה הקשיחה היא סכום ההוצאות החיוניות *בפועל* (קבועות + חיוניות),
+        # ולא קבועות מתוכננות + חיוניות בפועל — אחרת סכום מסומן כקבוע שהוקצה
+        # 0 קיצוץ עלול לספור פעמיים או לא לספור כלל.
+        essential_total = self._essential_spent(budget) + fixed_total
+        rigid_total = max(fixed_total, essential_total)
         rigid_overrun = max(0.0, rigid_total - base_income)
 
         for b in budget:
@@ -104,8 +112,17 @@ class BudgetBuilderService:
         # =========================
         target = min(monthly_limit, base_income)
         flexible_room = max(0.0, target - fixed_total)
-        deficit = total_spending - max(flexible_room, rigid_total)
+        # "התקרה" של התכנית אינה יכולה לרדת מתחת לסכום ההוצאות הקשיחות
+        # (קבועות + חיוניות שכבר שולמו): הן תשלום מחויב, לא חריגה.
+        plan_ceiling = max(flexible_room, rigid_total)
+        deficit = total_spending - plan_ceiling
         overrun = total_spending - base_income
+
+        # מסגרת ההוצאה של התכנית: מתוכה נמדד אחוז הביצוע בכל מסך.
+        # monthly_limit הוא יעד הקיצוץ (ההכנסה פחות סך הקיצוץ), ולכן הוא
+        # קטן מן ההוצאה המתוכננת כברירת מחדל — אין למדוד מולו. המסגרת
+        # בפועל אינה קטנה מן ההוצאות הקשיחות ואינה גדולה מהן ועוד היעד.
+        plan_frame = max(rigid_total, base_income - sum(b["cut_amount"] for b in budget))
 
         # ---------------------------------------------------
         # שלב ג׳ — קיצוץ עדין: עד 20% / 10% מכל קטגוריה גמישה בפעם אחת
@@ -134,9 +151,7 @@ class BudgetBuilderService:
                 b["cut_amount"] += extra_cut
                 b["planned_amount"] = round(b["planned_amount"], 2)
                 b["cut_amount"] = round(b["cut_amount"], 2)
-                b["cut_percent"] = self._calc_cut_percent(b["cut_amount"], b["current_amount"])
-                b["status"] = self._calc_status(b, b["cut_amount"])
-                b["note"] = self._build_note(b, b["cut_amount"], b["cut_percent"])
+                self._refresh_status_and_note(b)
                 deficit -= extra_cut
                 adjusted = True
 
@@ -156,10 +171,8 @@ class BudgetBuilderService:
                 for b in self._cuttable(budget):
                     new_planned = round(b["planned_amount"] * scale, 2)
                     b["cut_amount"] = round(b["cut_amount"] + b["planned_amount"] - new_planned, 2)
-                    b["cut_percent"] = self._calc_cut_percent(b["cut_amount"], b["current_amount"])
                     b["planned_amount"] = new_planned
-                    b["status"] = self._calc_status(b, b["cut_amount"])
-                    b["note"] = self._build_note(b, b["cut_amount"], b["cut_percent"])
+                    self._refresh_status_and_note(b)
                 adjusted = True
 
         # ---------------------------------------------------
@@ -177,7 +190,7 @@ class BudgetBuilderService:
 
         status = self._calc_overall_status(
             total_spending, base_income, monthly_limit,
-            rigid_total=rigid_total, flexible_room=flexible_room,
+            rigid_total=rigid_total, flexible_room=plan_ceiling,
             fixed_total=fixed_total,
         )
 
@@ -207,6 +220,7 @@ class BudgetBuilderService:
             "net_budget": base_income,
             "total_cut_needed": total_cut_needed,
             "monthly_limit": round(monthly_limit, 2),
+            "plan_frame": round(plan_frame, 2),
             "planned_spending": round(total_spending, 2),
             "actual_cut": round(actual_cut, 2),
             "remaining_balance": round(base_income - total_spending, 2),
@@ -225,9 +239,9 @@ class BudgetBuilderService:
     # =========================
     # FIXED / CUTTABLE
     # =========================
-    def _fixed_total(self, budget):
-        """סך ההוצאות הקבועות — שכר דירה, הלוואות וכל סעיף שסומן כקבוע."""
-        return sum(b["planned_amount"] for b in budget if b.get("is_fixed_cost"))
+    def _fixed_spent(self, budget):
+        """סך ההוצאות הקבועות *בפועל* — שכר דירה, הלוואות וכל סעיף שסומן כקבוע."""
+        return sum(b["current_amount"] for b in budget if b.get("is_fixed_cost"))
 
     def _essential_spent(self, budget):
         """ההוצאה החיונית (שאינה קבועה) שכבר שולמה בפועל — התקרה שלה."""
@@ -376,12 +390,20 @@ class BudgetBuilderService:
     # =========================
     # NOTE — הסבר טקסטואלי
     # =========================
-    def _build_note(self, item, cut_amount, effective_pct):
+    def _build_note(self, item, cut_amount, effective_pct, status=None):
         """
         בונה טקסט הסבר בעברית לכל קטגוריה.
+
+        status — הסטטוס שנקבע בפועל בקטגוריה. חשוב להעביר אותו ולא לגזור
+        שוב מ-_calc_status, אחרת סטטוס "covered" (קבועה שהורחבה המסגרת
+        בגללה) נדרס חזרה ל-"protected" וההסבר מפסיק להתאים למצב האמיתי.
         """
 
-        status = self._calc_status(item, cut_amount)
+        if status is None:
+            status = self._calc_status(item, cut_amount)
+
+        if status == "covered":
+            return "הוצאה קבועה — לא קוצצה (מסגרת התקיימה גם בגירעון)"
 
         if status == "protected":
             if item.get("is_fixed_cost"):
@@ -401,6 +423,12 @@ class BudgetBuilderService:
             return "הוקצה 0% קיצוץ — הקטגוריה נותרה ללא שינוי"
 
         return "ללא שינוי"
+
+    def _refresh_status_and_note(self, b):
+        """סנכרון הסטטוס וההסבר של קטגוריה אחרי שינוי ב-planned_amount."""
+        b["cut_percent"] = self._calc_cut_percent(b["cut_amount"], b["current_amount"])
+        b["status"] = self._calc_status(b, b["cut_amount"])
+        b["note"] = self._build_note(b, b["cut_amount"], b["cut_percent"], b["status"])
 
     # =========================
     # WARNINGS

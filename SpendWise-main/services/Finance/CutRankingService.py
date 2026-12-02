@@ -19,13 +19,18 @@ class CutRankingService:
             return {"ranking": [], "total_expenses": 0}
 
         # שלב 2: העדפות משתמש
+        # הסולם הקנוני במערכת הוא 0–100 (ראו UserCategoryPreference).
+        # לצורך חישוב הציון מנרמלים אותו כאן פעם אחת ל-0–1,
+        # ובפלט מחזירים את הסולם הקנוני 0–100.
         prefs = self.preference_repo.get_by_user(user_id)
         pref_map = {}
         for p in prefs:
-            score = p.importance_score
-            if score > 1:
-                score = score / 100
-            pref_map[p.category_id] = score
+            score = float(p.importance_score or 0)
+            # טווח 0–1 (משקל) מומר לאחוזים; מעל זה נחשב כבר אחוז
+            if score <= 1:
+                score = score * 100
+            score = max(0.0, min(100.0, score))
+            pref_map[p.category_id] = score / 100
 
         # שלב 3: סטנדרטים (is_fixed_cost)
         standards = self.standard_repo.get_all()
@@ -130,7 +135,7 @@ class CutRankingService:
                 "cut_score": round(score, 3),
                 "recommended_cut_pct": pct,
                 "max_pct": max_pct,
-                "importance_score": pref_map.get(cid, 0.5) * 100,
+                "importance_score": round(pref_map.get(cid, 0.5) * 100, 1),
                 "current_amount": amount,  # 🔥 זה מה שחסר לך
                 "reason": " | ".join(reasons),
             })

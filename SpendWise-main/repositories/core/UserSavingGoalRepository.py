@@ -6,6 +6,10 @@ class UserSavingGoalRepository(BaseRepository):
 
     def get_for_month(self, user_id, year, month):
         """מחזיר את כל הקצאות החיסכון של המשתמש לחודש מסוים."""
+        # בקריאה ללא שנה/חודש אין "חודש מסוים". סינון על None מחזיר את
+        # כל החודשים, והקיצוץ היה כולל יעד חיסכון של חודשים אחרים.
+        if not year or not month:
+            return []
         return (
             self.session.query(UserSavingGoal)
             .filter_by(user_id=user_id, year=year, month=month)

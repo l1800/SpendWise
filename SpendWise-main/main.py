@@ -38,6 +38,7 @@ from controller.Finance.IncomeCategories import income_categories_blueprint
 from controller.Finance.budget_controller import budget_controller
 from controller.Finance.budget_plan_controller import budget_plan_controller
 from controller.Finance.financial_controller import financial_controller
+from controller.Finance.CutAllocation import cut_blueprint
 
 
 from controller.Goals.GoalDetails import goal_details_blueprint
@@ -57,6 +58,7 @@ from controller.system.SpecialDates import special_dates_blueprint
 from controller.system.MonthlyExpensesSummary import monthly_expenses_summary_blueprint
 from controller.Finance.EarlyWarning import early_warning_bp
 from controller.system.AdminAnalytics import admin_analytics_bp
+from controller.system.Assistant import assistant_bp
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SPENDWISE_SESSION_SECRET") or os.urandom(32)
@@ -106,11 +108,11 @@ app.register_blueprint(auth_blueprint)
 
 app.register_blueprint(budget_plan_controller)
 app.register_blueprint(financial_controller)
+app.register_blueprint(cut_blueprint)
 app.register_blueprint(early_warning_bp)
 app.register_blueprint(admin_analytics_bp)
+app.register_blueprint(assistant_bp)
 register_auth_middleware(app)
-
-print(app.url_map)
 
 @app.route('/')
 def home():
@@ -121,9 +123,13 @@ def home():
 # Run Server
 # ==========================================
 if __name__ == "__main__":
+    # debug=True מפעיל את debugger של Werkzeug, שנותן הרצת קוד למי שיש לו
+    # גישה לפורט. במחשב של המפתח זה נוח; ברשת הבית או בשרת — זו סכנה.
+    # ברירת המחדל היא כבוי, והמפתח מדליק במפורש: SPENDWISE_DEBUG=1.
+    debug = os.environ.get("SPENDWISE_DEBUG", "0") == "1"
     app.run(
         host="0.0.0.0",
         port=5000,
-        debug=True
+        debug=debug
 
     )

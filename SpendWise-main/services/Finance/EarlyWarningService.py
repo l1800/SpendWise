@@ -57,7 +57,9 @@ class EarlyWarningService:
         total_spent = sum(v["total"] for v in spent_map.values())
         fixed_cids = {
             cid for (cid,) in self.session.query(CategoryStandard.category_id)
-            .filter(CategoryStandard.is_fixed_cost.is_(True))
+            # is_fixed_cost עמודה מספרית (BIT) ולא בוליאני של פייתון:
+            # .is_(True) מתרגם ל-"IS 1" ש-SQL Server דוחה, ולכן == True
+            .filter(CategoryStandard.is_fixed_cost == True)  # noqa: E712
             .all()
         }
 
@@ -77,16 +79,35 @@ class EarlyWarningService:
                 fixed_spent += spent_map.get(cid, {}).get("total", 0)
 
         # הוצאה קבועה שנגרמה אינה "חריגה" — היא מרחיבה את המסגרת.
-        # לכן המסגרת שעליה מתריעים היא ההכנסה (אם ידועה), ואם לא —
-        # יעד החיסכון בתוספת ההוצאות הקבועות.
+        # המסגרת היא מסגרת התכנית, ואם אין תכנית — ההכנסה.
         income = float(budget_plan.get("income") or 0)
+        frame = float(budget_plan.get("plan_frame") or 0)
+        # במצב שבו ההוצאות הקשיחות (קבועות + חיוניות) עולות על ההכנסה,
+        # אין משמעות לאחוז ניצול בתוך מסגרת התכנית — התכנית עצמה כבר
+        # מגדירה את החודש כגירעון קשיח, ולכן הוא המסגרת.
+        if float(budget_plan.get("rigid_overrun") or 0) > 0:
+            frame = float(budget_plan.get("rigid_total") or 0) or frame
+        if frame > 0:
+            # מסגרת הביצוע = ההוצאה המתוכננת. מעליה נמדדת חריגה, ולא מול
+            # ההכנסה (שהיא גבוהה ממנה פי כמה) — אחרת הבר תמיד ירוק.
+            income = frame
         planned_limit = float(budget_plan.get("monthly_limit", 0) or 0)
-        monthly_limit = max(planned_limit + fixed_spent, income)
+        # התכנית כוללת גם את ההוצאות הקבועות, ולכן היא עצמה היא המסגרת
+        # הכוללת. חיבור fixed_spent אליה ספור קבועות פעמיים והטיח את
+        # המסגרת לגובה לא ריאלי (פי שניים ויותר), וכל אחוז ניצול התכווץ.
+        monthly_limit = max(planned_limit, income) if planned_limit > 0 else income
 
         # נוצל — אך ורק מההוצאות הגמישות, ביחס למסגרת שלהן
         flexible_spent = total_spent - fixed_spent
         flexible_frame = max(0.0, monthly_limit - fixed_spent)
-        budget_used_pct = (flexible_spent / flexible_frame * 100) if flexible_frame > 0 else 0
+        if flexible_frame > 0:
+            budget_used_pct = flexible_spent / flexible_frame * 100
+        elif total_spent > 0:
+            # כל המסגרת קבועה (הוצאות קשיחות = ההכנסה): אין "גמיש",
+            # ואחוז של 0% היה מציג "הכל תקין" דווקא במצב החריף ביותר.
+            budget_used_pct = 100.0
+        else:
+            budget_used_pct = 0.0
 
         general_status = "OK"
         general_message = ""
@@ -112,14 +133,10 @@ class EarlyWarningService:
                 f"{days_elapsed_pct:.0f}% מהחודש עבר."
             )
 
-        if general_status in ("WARNING", "DANGER"):
-            self._upsert_general_alert(
-                user_id, year, month,
-                general_status, general_severity, general_message,
-                monthly_limit, total_spent
-            )
-        else:
-            self._resolve_general_if_ok(user_id, year, month)
+        # אין כאן כתיבה לטבלת ההתראות: זו פונקציית *קריאה* שמוצגת בכל
+        # פתיחת עמוד הסטטוס, והיא נקראת גם לחודשים אחרים. אם היא תכתוב,
+        # כל צפייה תמחק את ההתראות של אותו חודש ותיצור אחרות —
+        # התראות שהמשתמש סגר יחזרו. הכתיבה נעשית ב-persist_alerts.
 
         category_alerts = []
         for cid, budget_data in budget_map.items():
@@ -165,12 +182,6 @@ class EarlyWarningService:
                     )
                 })
 
-        for alert_data in category_alerts:
-            self._upsert_category_alert(user_id, year, month, alert_data)
-
-        alerted_cids = {a["category_id"] for a in category_alerts}
-        self._resolve_ok_categories(user_id, year, month, alerted_cids)
-
         return {
             "status": general_status,
             "general": {
@@ -182,6 +193,33 @@ class EarlyWarningService:
             },
             "alerts": category_alerts
         }
+
+    # =========================
+    def persist_alerts(self, user_id, year, month, warning_result):
+        """
+        שומר את תוצאת check_spending_vs_budget לטבלת ההתראות.
+        נקרא פעם אחת (בבניית התכנית), ולא בכל קריאה של הסטטוס.
+        """
+        general = warning_result.get("general", {})
+        general_status = warning_result.get("status", "OK")
+
+        if general_status in ("WARNING", "DANGER"):
+            self._upsert_general_alert(
+                user_id, year, month,
+                general_status, "HIGH" if general_status == "DANGER" else "MEDIUM",
+                general.get("message", ""),
+                general.get("monthly_limit", 0),
+                general.get("total_spent", 0)
+            )
+        else:
+            self._resolve_general_if_ok(user_id, year, month)
+
+        category_alerts = warning_result.get("alerts", [])
+        for alert_data in category_alerts:
+            self._upsert_category_alert(user_id, year, month, alert_data)
+
+        alerted_cids = {a["category_id"] for a in category_alerts}
+        self._resolve_ok_categories(user_id, year, month, alerted_cids)
 
     # =========================
     def check_single_expense(self, user_id, year, month, amount, category_id, category_name=""):

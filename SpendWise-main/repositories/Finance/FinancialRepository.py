@@ -1,6 +1,7 @@
 from sqlalchemy import func, extract
 from models.Finance.Incomes import Income
 from models.Finance.Expenses import Expense
+from models.Finance.ExpenseType import ExpenseType
 from models.core.Categories import Category
 from models.core.CategoryStandard import CategoryStandard
 
@@ -80,9 +81,12 @@ class FinancialRepository:
             return 100  # אין כסף פנוי
 
         # =========================
-        # יחס הוצאות מול כסף פנוי
+        # יחס הוצאות מול הכנסה
         # =========================
-        ratio = expenses / disposable
+        # הקבועות נבדקות ממילא בשלב שלמעלה (שאין כסף פנוי), ואין להפחית אותן שוב:
+        # הוצאה של מחצית ההכנסה מתוך יתרה גמישה קטנה אינה "פי שניים מן
+        # הפנוי", אלא משק בית שחי בחצי מהכנסתו.
+        ratio = expenses / income
 
         # =========================
         # המרה לציון לחץ 0–100
@@ -98,7 +102,36 @@ class FinancialRepository:
         else:
             score = 100
 
-        return round(score, 2)
+        # =========================
+        # הוצאות חד-פעמיות וחירום
+        # =========================
+        # "חד פעמית" ו"חירום" (כגון שמלה לחתונה או תיקון דוד) נרשמות
+        # פעם אחת ואינן מעידות על לחץ מתמשך. בלי ההפרדה הזו חודש עם
+        # הוצאה חד-פעמית אחת נראה כמו גירעון קבוע. הסכום מוגבל לחצי
+        # ההכנסה, כדי שלא ייעלם עומס אמיתי.
+        special = self.get_special_expenses(user_id, year, month)
+        if special > 0:
+            share = min(special, income * 0.5) / income
+            score -= share * 30
+
+        return round(max(0.0, min(100.0, score)), 2)
+
+    # ==========================================
+    # הוצאות מסוג "חד פעמית" או "חירום"
+    # ==========================================
+    def get_special_expenses(self, user_id, year, month):
+
+        return (
+            self.session.query(func.sum(Expense.amount))
+            .join(ExpenseType, Expense.expense_type_id == ExpenseType.expenseTypeId)
+            .filter(
+                Expense.user_id == user_id,
+                ExpenseType.expenseTypeName.in_(["חד פעמית", "חירום"]),
+                extract("year", Expense.date) == year,
+                extract("month", Expense.date) == month
+            )
+            .scalar()
+        ) or 0
 
     # ==========================================
     # קטגוריות לניתוח לחץ קצר טווח
@@ -117,7 +150,8 @@ class FinancialRepository:
                 Expense.category_id,
                 func.sum(Expense.amount).label("current_month_amount"),
                 Category.category_name,
-                CategoryStandard.is_fixed_cost
+                CategoryStandard.is_fixed_cost,
+                CategoryStandard.is_essential
             )
             .join(Category, Expense.category_id == Category.category_id)
             .join(CategoryStandard, Category.category_id == CategoryStandard.category_id)
@@ -129,7 +163,8 @@ class FinancialRepository:
             .group_by(
                 Expense.category_id,
                 Category.category_name,
-                CategoryStandard.is_fixed_cost
+                CategoryStandard.is_fixed_cost,
+                CategoryStandard.is_essential
             )
             .all()
         )
@@ -158,7 +193,10 @@ class FinancialRepository:
                 "category_name": c.category_name,
                 "current_month_amount": c.current_month_amount or 0,
                 "previous_month_amount": prev_map.get(c.category_id, 0),
-                "is_essential": c.is_fixed_cost or False
+                # חיוניות ≠ קביעות: ארנונה ומזון הם חיוניים אך אינם קבועים,
+                # וניתוח הקפיצות חייב לדעת זאת כדי לא להתרים עליהם שלא לצורך.
+                "is_essential": c.is_essential or False,
+                "is_fixed_cost": c.is_fixed_cost or False,
             })
 
         return result

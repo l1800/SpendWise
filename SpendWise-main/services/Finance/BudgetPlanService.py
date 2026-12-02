@@ -117,6 +117,12 @@ class BudgetPlanService:
         health = self._calc_health(plan)
 
         plan["health_score"] = health
+        # מסגרת התכנית היא ההוצאה המתוכננת — הקריאה של check_spending_vs_budget
+        # למטה מודדת מולה, ולכן /budget/status ושכאן מציגים אותו מסך.
+        plan["plan_frame"] = round(
+            max(plan.get("rigid_total", 0), plan.get("planned_spending", 0)), 2
+        )
+        plan["income"] = plan.get("net_budget", 0)
         # save_plan הוסר — אין כרגע טבלת Budget_Plans.
         # Early Warning (שלב 8) כותב ל-EarlyWarning_Alerts.
 
@@ -134,6 +140,9 @@ class BudgetPlanService:
         early_warning = self.early_warning_service.check_spending_vs_budget(
             user_id, year, month, plan
         )
+        self.early_warning_service.persist_alerts(
+            user_id, year, month, early_warning
+        )
 
         # =========================
         # RESPONSE
@@ -147,6 +156,7 @@ class BudgetPlanService:
             "net_budget": plan.get("net_budget"),
             "total_cut_needed": plan.get("total_cut_needed"),
             "monthly_limit": plan.get("monthly_limit"),
+            "plan_frame": plan.get("plan_frame"),
             "planned_spending": plan.get("planned_spending"),
             "actual_cut": plan.get("actual_cut"),
             "remaining_gap": remaining_gap,
