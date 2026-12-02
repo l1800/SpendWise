@@ -1,0 +1,168 @@
+"""בדיקות יחידה של מדדי הבריאות הפיננסית — ללא מסד נתונים וללא רשת.
+
+הבדיקות מריצות את השירותים עם "מאגר" דמה קטן (dict), ולכן רצות מהר
+ובכל סביבה. מיועדות גם להרצה ב-CI (ראו .github/workflows/tests.yml).
+"""
+import unittest
+
+from controller.system.AdminAnalytics import _health_score, _band
+from services.Finance.CategoryBehaviorService import CategoryBehaviorService
+from services.Finance.FinancialStressService import FinancialStressService
+from services.Finance.FinancialHealthService import FinancialHealthService
+
+
+class _FakeRepo:
+    """מאגר דמה: מחזיר שורות הוצאות שנקבעו מראש."""
+
+    def __init__(self, rows=None, pressure=0.0):
+        self._rows = rows or []
+        self._pressure = pressure
+
+    def get_category_spike_data(self, user_id, year, month):
+        return self._rows
+
+    def get_financial_pressure(self, user_id, year, month):
+        return self._pressure
+
+
+class _NoBehavior:
+    def __init__(self, score=0):
+        self._score = score
+
+    def calculate_behavior_stress(self, user_id, year, month):
+        return {"behavior_stress": self._score}
+
+
+def _row(current, previous, essential=False, fixed=False):
+    return {
+        "category_id": 1,
+        "current_month_amount": current,
+        "previous_month_amount": previous,
+        "is_essential": essential,
+        "is_fixed_cost": fixed,
+    }
+
+
+class AdminHealthScoreTest(unittest.TestCase):
+    """_health_score: 100 = מצוין, 0 = קריטי."""
+
+    def test_fifty_percent_ratio_is_full_score(self):
+        self.assertEqual(_health_score(10_000, 5_000), 100.0)
+
+    def test_seventy_five_percent_ratio_is_good_not_excellent(self):
+        score = _health_score(10_000, 7_500)
+        self.assertLess(score, 100.0)
+        self.assertGreaterEqual(score, 75.0)
+        self.assertEqual(_band(score), "good")
+
+    def test_overspending_by_twenty_percent_is_watch(self):
+        score = _health_score(10_000, 12_000)
+        self.assertLess(score, 55.0)
+        self.assertEqual(_band(score), "risk")
+
+    def test_no_income_with_expenses_is_worst(self):
+        self.assertEqual(_health_score(0, 500), 0.0)
+
+    def test_no_income_no_expense_is_neutral_best(self):
+        self.assertEqual(_health_score(0, 0), 100.0)
+
+
+class SpikeStressTest(unittest.TestCase):
+    def test_no_rows_is_zero(self):
+        svc = FinancialStressService(_FakeRepo([]), None)
+        self.assertEqual(svc.calculate_spike_stress(1, 2026, 11), {"spike_stress": 0})
+
+    def test_stable_spending_is_low(self):
+        svc = FinancialStressService(_FakeRepo([_row(1_000, 1_000)]), None)
+        self.assertLessEqual(svc.calculate_spike_stress(1, 2026, 11)["spike_stress"], 10)
+
+    def test_jump_is_high(self):
+        svc = FinancialStressService(_FakeRepo([_row(5_000, 1_000)]), None)
+        self.assertGreaterEqual(svc.calculate_spike_stress(1, 2026, 11)["spike_stress"], 90)
+
+    def test_fixed_cost_jump_is_ignored(self):
+        svc = FinancialStressService(
+            _FakeRepo([_row(5_000, 1_000, fixed=False), _row(9_000, 3_000, fixed=True)]),
+            None,
+        )
+        # הקפיצה בקטגוריה הקבועה לא "מדללת" את הקפיצה בגמישה
+        self.assertGreaterEqual(svc.calculate_spike_stress(1, 2026, 11)["spike_stress"], 90)
+
+    def test_only_fixed_categories_is_zero(self):
+        svc = FinancialStressService(_FakeRepo([_row(9_000, 3_000, fixed=True)]), None)
+        self.assertEqual(svc.calculate_spike_stress(1, 2026, 11), {"spike_stress": 0})
+
+    def test_essential_penalty_is_milder(self):
+        svc = FinancialStressService(_FakeRepo([]), None)
+        flex = svc.calculate_category_stress(1_000, 500, essential=False)
+        ess = svc.calculate_category_stress(1_000, 500, essential=True)
+        self.assertLess(ess, flex)
+
+
+class BehaviorFormulaTest(unittest.TestCase):
+    def setUp(self):
+        self.svc = CategoryBehaviorService()
+
+    def test_score_is_bounded(self):
+        for monthly, long_term in ((0, 0), (200, 200), (-200, -200), (50, -50)):
+            score = self.svc.calculate_category_behavior(monthly, long_term, False)
+            self.assertGreaterEqual(score, 0)
+            self.assertLessEqual(score, 100)
+
+    def test_improving_trend_scores_lower_than_worsening(self):
+        better = self.svc.calculate_category_behavior(5, -50, False)
+        worse = self.svc.calculate_category_behavior(5, 50, False)
+        self.assertLess(better, worse)
+
+    def test_essential_is_milder_than_flexible(self):
+        ess = self.svc.calculate_category_behavior(40, 30, True)
+        flex = self.svc.calculate_category_behavior(40, 30, False)
+        self.assertLess(ess, flex)
+
+
+class HealthScoreTest(unittest.TestCase):
+    def _service(self, spike, behavior, budget):
+        return FinancialHealthService(
+            _StaticSpike(spike),
+            _NoBehavior(behavior),
+            _FakeRepo([], pressure=budget),
+        )
+
+    def test_weights_are_20_50_30(self):
+        svc = FinancialHealthService(
+            _StaticSpike(80), _NoBehavior(40), _FakeRepo([], pressure=100)
+        )
+        # 80*0.2 + 40*0.5 + 100*0.3 = 66
+        self.assertEqual(svc.calculate_financial_score(1, 2026, 11)["ציון"], 66)
+
+    def test_score_is_rounded_integer(self):
+        svc = FinancialHealthService(
+            _StaticSpike(33), _NoBehavior(33), _FakeRepo([], pressure=33)
+        )
+        score = svc.calculate_financial_score(1, 2026, 11)["ציון"]
+        self.assertIsInstance(score, int)
+
+    def test_bands(self):
+        expectations = {10: "סיכון נמוך", 45: "סיכון בינוני", 70: "סיכון גבוה", 95: "סיכון קריטי"}
+        for value, label in expectations.items():
+            svc = FinancialHealthService(
+                _StaticSpike(value), _NoBehavior(value), _FakeRepo([], pressure=value)
+            )
+            self.assertEqual(svc.calculate_financial_score(1, 2026, 11)["status"], label)
+
+    def test_explanation_is_non_empty(self):
+        svc = self._service(0, 0, 0)
+        text = svc.calculate_financial_score(1, 2026, 11)["explanation"]
+        self.assertTrue(text)
+
+
+class _StaticSpike:
+    def __init__(self, value):
+        self._value = value
+
+    def calculate_spike_stress(self, user_id, year, month):
+        return {"spike_stress": self._value}
+
+
+if __name__ == "__main__":
+    unittest.main()
