@@ -7,7 +7,7 @@ print("IMPORT ALL LOADED")
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-SERVER ='D403-013'
+SERVER = os.environ.get("SPENDWISE_DB_SERVER", "localhost")
 DATABASE ='smart_Encomy'
 DRIVER = 'ODBC Driver 17 for SQL Server'
 

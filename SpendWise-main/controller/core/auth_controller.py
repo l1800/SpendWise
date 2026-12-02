@@ -249,6 +249,7 @@ def register_auth_middleware(app):
         "expense_types.get_expense_types", "income_categories.get_categories", "income_frequency.get_frequencies",
         "savings.get_by_user", "savings.create_goal", "savings.delete_goal", "savings.deposit", "savings.withdraw", "savings.get_transactions", "savings.get_balances",
         "assistant.ask",
+        "cut.allocate_cuts",
     }
 
     @app.before_request

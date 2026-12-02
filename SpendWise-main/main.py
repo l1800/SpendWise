@@ -38,6 +38,7 @@ from controller.Finance.IncomeCategories import income_categories_blueprint
 from controller.Finance.budget_controller import budget_controller
 from controller.Finance.budget_plan_controller import budget_plan_controller
 from controller.Finance.financial_controller import financial_controller
+from controller.Finance.CutAllocation import cut_blueprint
 
 
 from controller.Goals.GoalDetails import goal_details_blueprint
@@ -107,6 +108,7 @@ app.register_blueprint(auth_blueprint)
 
 app.register_blueprint(budget_plan_controller)
 app.register_blueprint(financial_controller)
+app.register_blueprint(cut_blueprint)
 app.register_blueprint(early_warning_bp)
 app.register_blueprint(admin_analytics_bp)
 app.register_blueprint(assistant_bp)
