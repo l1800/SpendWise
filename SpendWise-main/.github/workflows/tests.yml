@@ -1,0 +1,33 @@
+# בדיקות אוטומטיות: בכל דחיפה לענף וב-PR רץ סט בדיקות היחידה.
+# הבדיקות אינן זקוקות ל-SQL Server או ל-pyodbc, ולכן רצות על ראנר נקי.
+name: Tests
+
+on:
+  push:
+    branches: [ main, updated-project ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # pyodbc ו-APScheduler אינם נדרשים לבדיקות היחידה; מתקינים רק את
+      # מה שהשירותים הנבדקים מייבאים בפועל.
+      - name: Install minimal dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Flask>=3.0,<4" "SQLAlchemy>=2.0,<3"
+
+      - name: Run unit tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m unittest discover -s tests -t . -v
