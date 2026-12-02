@@ -17,6 +17,7 @@ export default defineConfig({
       '/savings': 'http://localhost:5000',
       '/api': 'http://localhost:5000',
       '/admin': 'http://localhost:5000',
+      '/assistant': 'http://localhost:5000',
     },
   },
 })
