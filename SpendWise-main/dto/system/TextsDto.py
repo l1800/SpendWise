@@ -1,6 +1,16 @@
+"""אובייקטי העברה לטקסטים מערכתיים (Texts) ולסוגי קטגוריה."""
+from typing import Optional
 
-        """
-        from pydantic import BaseModel
+from pydantic import BaseModel
+
+
+class TextsCreateDto(BaseModel):
+    the_text: str
+
+
+class TextsResponseDto(BaseModel):
+    text_id: Optional[int] = None
+    the_text: str
 
 
 class CategoryTypeDTO(BaseModel):
@@ -9,4 +19,3 @@ class CategoryTypeDTO(BaseModel):
 
     class Config:
         from_attributes = True
-"""
