@@ -1,5 +1,4 @@
 from services.Finance.CategoryBehaviorService import CategoryBehaviorService
-from services.Finance.CategoryBehaviorService import CategoryBehaviorService
 
 class BehaviorStressService:
 
