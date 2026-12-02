@@ -183,8 +183,10 @@
 - ✅ **`Monthly_Expenses_Summary`** — הקבצים המסומנים כ-Deleted הוסרו.
 
 ### בדיקות
-- `python -m unittest discover -s tests -t .` — 43 בדיקות
+- `python -m unittest discover -s tests -t .` — 75 בדיקות
   - `tests/test_financial_health.py` — 30 בדיקות שירותים, בלי מסד נתונים ובלי רשת
+  - `tests/test_assistant_engine.py` — 32 בדיקות מנוע העוזר החכם: זיהוי כוונה,
+    זיהוי קטגוריה (כולל מוספיות ושמות חלקיים), טווחי זמן ומילוט. בלי מסד ובלי רשת.
   - `tests/test_api_access.py` — 13 בדיקות גישה לנתיבי ה-API (התחברות, הרשאות,
     נתיבים מרכזיים). דורשות מסד ובמחשב המפתח רצות; ב-CI מדלגות על עצמן.
 - GitHub Actions: `.github/workflows/tests.yml` (התהליך של PyPI הוסר — הפרויקט אינו חבילה)
