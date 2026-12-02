@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from dto.system.HolidayCategorySummaryDto import (
     HolidayCategorySummaryCreateDTO,
@@ -40,7 +40,7 @@ class HolidayCategorySummaryService:
                 "user_id": dto.user_id,
                 "category_id": dto.category_id,
                 "change_ratio": dto.change_ratio,
-                "last_calculated": datetime.utcnow()
+                "last_calculated": datetime.now(timezone.utc).replace(tzinfo=None)
             }
         )
         return HolidayCategorySummaryResponseDTO.model_validate(obj)
@@ -49,7 +49,7 @@ class HolidayCategorySummaryService:
         obj = self.repository.update(
             summary_id,
             change_ratio=change_ratio,
-            last_calculated=datetime.utcnow()
+            last_calculated=datetime.now(timezone.utc).replace(tzinfo=None)
         )
         return HolidayCategorySummaryResponseDTO.model_validate(obj) if obj else None
 

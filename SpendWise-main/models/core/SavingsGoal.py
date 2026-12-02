@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from models.base import Base
@@ -28,7 +28,7 @@ class SavingsGoal(Base):
 
     target_amount = Column(Float, nullable=True, default=None)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     # =========================
     # relationships
@@ -61,7 +61,7 @@ class SavingsTransaction(Base):
 
     description = Column(String(200), nullable=True)
 
-    date = Column(DateTime, default=datetime.utcnow)
+    date = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     # =========================
     # relationships

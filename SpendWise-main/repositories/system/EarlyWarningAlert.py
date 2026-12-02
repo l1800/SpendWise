@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from models.system.EarlyWarningAlert import EarlyWarningAlert
 from repositories.base_repository import BaseRepository
 
@@ -49,7 +49,7 @@ class EarlyWarningAlertRepository(BaseRepository):
         ).first()
         if alert:
             alert.status = "RESOLVED"
-            alert.resolved_at = datetime.utcnow()
+            alert.resolved_at = datetime.now(timezone.utc).replace(tzinfo=None)
             self.session.commit()
         return alert
 
@@ -59,7 +59,7 @@ class EarlyWarningAlertRepository(BaseRepository):
         ).first()
         if alert:
             alert.status = "DISMISSED"
-            alert.resolved_at = datetime.utcnow()
+            alert.resolved_at = datetime.now(timezone.utc).replace(tzinfo=None)
             self.session.commit()
         return alert
 
@@ -72,7 +72,7 @@ class EarlyWarningAlertRepository(BaseRepository):
             EarlyWarningAlert.status == "ACTIVE"
         ).update({
             "status": "RESOLVED",
-            "resolved_at": datetime.utcnow()
+            "resolved_at": datetime.now(timezone.utc).replace(tzinfo=None)
         })
         self.session.commit()
 
@@ -85,7 +85,7 @@ class EarlyWarningAlertRepository(BaseRepository):
             EarlyWarningAlert.status == "ACTIVE"
         ).update({
             "status": "RESOLVED",
-            "resolved_at": datetime.utcnow()
+            "resolved_at": datetime.now(timezone.utc).replace(tzinfo=None)
         })
 
         self.session.commit()

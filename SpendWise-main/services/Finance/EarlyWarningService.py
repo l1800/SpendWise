@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import func, extract
 from models.Finance.Expenses import Expense
 from models.core.Categories import Category
@@ -334,7 +334,7 @@ class EarlyWarningService:
             EarlyWarningAlert.status == "ACTIVE"
         ).update({
             "status": "RESOLVED",
-            "resolved_at": datetime.utcnow()
+            "resolved_at": datetime.now(timezone.utc).replace(tzinfo=None)
         })
         self.session.commit()
 
@@ -348,7 +348,7 @@ class EarlyWarningService:
                 EarlyWarningAlert.status == "ACTIVE"
             ).update({
                 "status": "RESOLVED",
-                "resolved_at": datetime.utcnow()
+                "resolved_at": datetime.now(timezone.utc).replace(tzinfo=None)
             })
         else:
             self.session.query(EarlyWarningAlert).filter(
@@ -360,7 +360,7 @@ class EarlyWarningService:
                 EarlyWarningAlert.status == "ACTIVE"
             ).update({
                 "status": "RESOLVED",
-                "resolved_at": datetime.utcnow()
+                "resolved_at": datetime.now(timezone.utc).replace(tzinfo=None)
             })
         self.session.commit()
 

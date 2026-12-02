@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, Float, DateTime, ForeignKey, Boolean, String
 from sqlalchemy.orm import relationship
 from models.base import Base
@@ -33,7 +33,7 @@ class BudgetPlan(Base):
     created_at = Column(
         DateTime,
         nullable=False,
-        default=datetime.utcnow
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None)
     )
 
     # ── relationships ──

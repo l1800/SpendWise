@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 # services/users_service.py
@@ -13,7 +13,7 @@ class UsersService:
             last_name=dto.last_name,
             email=dto.email,
             password_hash=dto.password_hash,
-            join_date=dto.join_date if hasattr(dto, 'join_date') else datetime.utcnow()
+            join_date=dto.join_date if hasattr(dto, 'join_date') else datetime.now(timezone.utc).replace(tzinfo=None)
         )
         self.repo.add(user)
         return user

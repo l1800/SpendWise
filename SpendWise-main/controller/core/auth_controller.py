@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import Blueprint, g, jsonify, request, session
 from pydantic import BaseModel, Field, ValidationError
@@ -78,7 +78,7 @@ def register():
             password_hash=generate_password_hash(data.password),
             role="household",
             family_size=data.family_size,
-            join_date=datetime.utcnow(),
+            join_date=datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.add(user)
         db.flush()

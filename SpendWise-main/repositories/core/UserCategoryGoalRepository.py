@@ -75,7 +75,7 @@ class UserCategoryGoalRepository(BaseRepository):
 
             if existing:
                 existing.target_amount = target
-                existing.updated_at = None  # יקבע אוטומטית כ-utcnow
+                existing.updated_at = None  # ייקבע אוטומטית בזמן העדכון (onupdate)
             else:
                 existing = UserCategoryGoal(
                     user_id=user_id,

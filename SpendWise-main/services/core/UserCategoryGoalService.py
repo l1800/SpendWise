@@ -1,5 +1,5 @@
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from dto.core.UserCategoryGoalDto import (
     UserCategoryGoalCreateDTO,
@@ -40,8 +40,8 @@ class UserCategoryGoalService:
                 "user_id": dto.user_id,
                 "category_id": dto.category_id,
                 "target_amount": dto.target_amount,
-                "created_at": datetime.utcnow(),
-                "updated_at": datetime.utcnow()
+                "created_at": datetime.now(timezone.utc).replace(tzinfo=None),
+                "updated_at": datetime.now(timezone.utc).replace(tzinfo=None)
             }
         )
 
@@ -51,7 +51,7 @@ class UserCategoryGoalService:
         obj = self.repository.update(
             id,
             target_amount=target_amount,
-            updated_at=datetime.utcnow()
+            updated_at=datetime.now(timezone.utc).replace(tzinfo=None)
         )
 
         return UserCategoryGoalResponseDTO.model_validate(obj) if obj else None
