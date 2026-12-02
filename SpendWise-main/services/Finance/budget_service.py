@@ -116,6 +116,10 @@ class BudgetService:
         }
 
     def get_previous_month_deficit(self, user_id, year, month):
+        # בלי שנה וחודש אין חודש קודם. בסינון על None מחזיר SQL Server
+        # את כל החודשים, והסיכום היה גורר גירעון שיקרי. לכן אפס.
+        if not year or not month:
+            return 0
 
         # חישוב חודש קודם
         if month == 1:
