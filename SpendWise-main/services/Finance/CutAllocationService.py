@@ -99,6 +99,12 @@ class CutAllocationService:
 
         for r in ranking:
             effective_pct = min(r["recommended_cut_pct"], r.get("max_pct", 100))
+            # חיוני-גמיש: מה שאפשר לקצץ הוא רק הפער שבין ההוצאה לתקרה
+            # לפי נפשות. בלי זה הקיצוץ יורד גם מן התשלום החייב עצמו
+            # (בפועל ההוצאה החיונית גדולה מן התקרה, והיחס עובר ל-excess).
+            ceiling_ratio = r.get("standard_ceiling_ratio")
+            if ceiling_ratio is not None:
+                effective_pct = min(effective_pct, round(ceiling_ratio * 100, 2))
             base_cut = r["current_amount"] * (effective_pct / 100)
 
             working.append({

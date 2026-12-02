@@ -76,7 +76,11 @@ class BudgetService:
                 "category_name": row.category_name,
                 "is_essential": is_essential,
                 "category_type": category_type,
-                "total_amount": amount
+                "total_amount": amount,
+                # הקוד שמשתמשים בו כדי להחליט על קיצוץ: האם התשלום קבוע
+                # (שכירות, הלוואה) ולהשוות מול התקרה לפי נפשות.
+                "is_fixed_cost": bool(getattr(row, "is_fixed_cost", False)),
+                "amount_per_person": float(getattr(row, "amount_per_person", 0) or 0),
             })
 
         # החזרת סיכום מלא

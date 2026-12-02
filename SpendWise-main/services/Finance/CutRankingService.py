@@ -1,3 +1,6 @@
+from models.core.Users import User
+
+
 class CutRankingService:
     """
     פונקציה #9 — דירוג קטגוריות לקיצוץ.
@@ -39,9 +42,14 @@ class CutRankingService:
                 "is_essential": s.is_essential,
                 "is_fixed_cost": s.is_fixed_cost,
                 "max_cut_percent": s.max_cut_percent,
+                "amount_per_person": float(s.amount_per_person or 0),
             }
             for s in standards
         }
+
+        # תקרת התשלום החייב לפי נפשות. בלי זה, הוצאה חיונית נקצצת מול
+        # ההוצאה בפועל, והתשלום החייב עצמו נחשב "חריגה" שמקצצים ממנה.
+        family_size = self._family_size(user_id)
 
         # שלב 4: מגמות (פונקציה #5 שלך)
         analysis = self.analysis_service.calculate_category_analysis(user_id, year, month)
@@ -98,7 +106,13 @@ class CutRankingService:
             if is_fixed:
                 pct = 0
             elif is_essential:
-                pct = 5 if score > 0.4 else (3 if score > 0.2 else 0)
+                # חיוני-גמיש נקצץ רק מן הפער שבין ההוצאה לפועל לתקרה
+                # לפי נפשות. בתוך התקרה אין מה לקצץ — גם אם הציון גבוה;
+                # מעליה, הקיצוץ חל על הפער בלבד (ראו standard_ceiling_ratio).
+                if self._essential_has_room(amount, std, family_size):
+                    pct = 5 if score > 0.4 else (3 if score > 0.2 else 0)
+                else:
+                    pct = 0
             else:
                 if score > 0.7:
                     pct = 30
@@ -134,6 +148,12 @@ class CutRankingService:
                 "is_fixed_cost": is_fixed,
                 "cut_score": round(score, 3),
                 "recommended_cut_pct": pct,
+                # עד כמה מן ההוצאה החיונית אפשר לקצץ (0–1): היחס בין
+                # הפער מעל התקרה לבין ההוצאה. 1 = הכל ניתן. None = בלי תקרה.
+                "standard_ceiling_ratio": (
+                    self._essential_ceiling_ratio(amount, std, family_size)
+                    if is_essential and not is_fixed else None
+                ),
                 "max_pct": max_pct,
                 "importance_score": round(pref_map.get(cid, 0.5) * 100, 1),
                 "current_amount": amount,  # 🔥 זה מה שחסר לך
@@ -143,3 +163,38 @@ class CutRankingService:
         ranked.sort(key=lambda x: x["cut_score"], reverse=True)
 
         return {"ranking": ranked, "total_expenses": total}
+
+    # ==========================================
+    # עזר — תקרת הוצאה חיונית
+    # ==========================================
+    def _family_size(self, user_id):
+        """מספר נפשות במשק הבית. 1 כשאין דרך לקרוא את המשתמש."""
+        session = getattr(self.standard_repo, "session", None)
+        if session is None:
+            return 1
+        try:
+            return int(session.query(User.family_size)
+                       .filter(User.user_id == user_id).scalar() or 1)
+        except Exception:  # noqa: BLE001 — תקרה חסרה עדיפה על תקלה
+            return 1
+
+    @staticmethod
+    def _essential_ceiling(std, family_size):
+        """התקרה החיונית החודשית, או None כשאין סטנדרט לקטגוריה."""
+        if not std:
+            return None
+        per_person = float(std.get("amount_per_person") or 0)
+        if per_person <= 0:
+            return None
+        return per_person * max(1, family_size)
+
+    def _essential_ceiling_ratio(self, amount, std, family_size):
+        ceiling = self._essential_ceiling(std, family_size)
+        if ceiling is None or amount <= 0:
+            return None
+        return round(max(0.0, (amount - ceiling) / amount), 4)
+
+    def _essential_has_room(self, amount, std, family_size):
+        ratio = self._essential_ceiling_ratio(amount, std, family_size)
+        # בלי תקרה — מתנהגים כמו קודם: לחיוני יש מקום לקיצוץ מינורי.
+        return ratio is None or ratio > 0
