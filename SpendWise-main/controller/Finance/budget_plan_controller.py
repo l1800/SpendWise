@@ -137,26 +137,54 @@ def get_budget_status():
             ).all()
         }
         income_total = 0.0
+        month_income = 0.0
         for inc in session.query(Income).filter(Income.user_id == user_id).all():
             amount = inc.amount or 0
             fname = freq_names.get(inc.frequency_id, "")
-            if "שנת" in fname or "year" in fname:
-                income_total += amount / 12
+            is_this_month = (
+                inc.date is not None
+                and inc.date.year == year
+                and inc.date.month == month
+            )
+            if "חד" in fname or "once" in fname:
+                # הכנסה חד-פעמית אינה הכנסה שוטפת ואינה נספרת לתקציב החודשי
+                monthly = 0.0
+            elif "שנת" in fname or "year" in fname:
+                monthly = amount / 12
             elif "שבוע" in fname or "week" in fname:
-                income_total += amount * 4.33
+                monthly = amount * 4.33
             elif "יומ" in fname or "day" in fname:
-                income_total += amount * 30
+                monthly = amount * 30
             else:
-                income_total += amount
+                monthly = amount
+            income_total += monthly
+            if is_this_month:
+                month_income += monthly
 
         # rebuild the plan dict shape that check_spending_vs_budget expects
         plan_dict = {
             "monthly_limit": sum(r.planned_amount for r in plan_rows),
-            "income": round(income_total, 2),
+            # מסגרת הביצוע היא ההוצאה המתוכננת (sum planned_amount).
+            # בלעדיה ההשוואה הייתה מול ההכנסה והיא לעולם ירוקה ושיקרית
+            # לקטגוריות חורגות; עם monthly_limit של התכנית היא לעולם
+            # אדומה, כי הוא יעד הקיצוץ הקטן מן ההוצאה עצמה.
+            "plan_frame": sum(r.planned_amount for r in plan_rows),
+            # הכנסת החודש עצמו, כמו calculate_net_budget. הרשומות הכנסה
+            # נרשמות בכל חודש מחדש (יתרה מספר-1 עד מספר-18 בכל החודש),
+            # ולכן סיכום כל ההיסטוריה הכפיל אותה פי כפולת החודשים
+            # (112 אלף במקום 6 כפול 18 אלף).
+            "income": round(month_income, 2),
             "budget": [
                 {
                     "category_id": r.category_id,
                     "planned_amount": r.planned_amount,
+                    # בלי דגל הקבועות, ההוצאות הקבועות נספרות כחריגה גמישה
+                    # בסטטוס החודשי, והמשתמש מקבל התראת בזבוז על שכירות.
+                    "is_fixed_cost": bool(
+                        r.category
+                        and r.category.category_standard
+                        and r.category.category_standard.is_fixed_cost
+                    ),
                     "category_name": r.category.category_name if r.category else "",
                 }
                 for r in plan_rows
@@ -168,10 +196,24 @@ def get_budget_status():
             user_id, year, month, plan_dict
         )
 
+        # גבולות התכנית עצמה: אותה תשובה כמו /budget/plan, כדי שמסך
+        # ההוצאות המתוכנן וסטטוס התכנית לא ייראו שונים בכל מסך.
+        plan_total = plan_dict["monthly_limit"]
+        spent_total = warning_result["general"]["total_spent"]
+        if month_income > 0 and plan_total > month_income + 0.5:
+            plan_status = "DEFICIT"
+        elif spent_total > plan_total + 0.5:
+            plan_status = "OVER_PLAN"
+        else:
+            plan_status = "OK"
+
         return jsonify({
             "year": year,
             "month": month,
             "monthly_limit": plan_dict["monthly_limit"],
+            "plan_frame": plan_dict["plan_frame"],
+            "income": plan_dict["income"],
+            "plan_status": plan_status,
             "status": warning_result,
         }), 200
 
