@@ -117,6 +117,35 @@ class HouseholdSessionTest(unittest.TestCase):
     def test_household_cannot_open_admin_console(self):
         self.assertEqual(self.client.get("/admin/analytics/overview").status_code, 403)
 
+    def test_cannot_read_another_households_raw_plans(self):
+        # /budget/plans היה חסר ברשימת ההרשאות, ולכן היה מוגן "במקרה"
+        self.assertEqual(
+            self.client.get("/budget/plans?user_id=2&year=2026&month=11").status_code, 403
+        )
+
+    def test_raw_plans_of_own_household_are_allowed(self):
+        response = self.client.get(
+            f"/budget/plans?user_id={_DEMO_ID}&year=2026&month=11"
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_early_warning_alerts_of_another_household_are_forbidden(self):
+        self.assertEqual(
+            self.client.get("/api/early-warning/alerts?user_id=2&year=2026&month=11").status_code,
+            403,
+        )
+
+    def test_non_numeric_user_id_is_a_bad_request(self):
+        # ?user_id=abc לא אמור להפיל את השרת (500) אלא להיחשב בקשה פגומה
+        self.assertEqual(
+            self.client.get("/budget/status?user_id=abc&year=2026&month=11").status_code, 400
+        )
+
+    def test_missing_user_id_is_a_bad_request(self):
+        self.assertEqual(
+            self.client.get("/budget/status?year=2026&month=11").status_code, 400
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

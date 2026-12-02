@@ -13,6 +13,8 @@ def get_repo():
 @early_warning_bp.route("/api/early-warning/alerts", methods=["GET"])
 def get_alerts():
     user_id = request.args.get("user_id", type=int)
+    if user_id is None:
+        return jsonify({"error": "חסר user_id"}), 400
     year = request.args.get("year", type=int)
     month = request.args.get("month", type=int)
     session, repo = get_repo()

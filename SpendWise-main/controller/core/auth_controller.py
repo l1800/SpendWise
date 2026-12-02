@@ -242,6 +242,7 @@ def register_auth_middleware(app):
         "auth.me", "auth.household_catalog", "users.get_user_by_id",
         "budget.get_budget", "budget.get_expenses_by_category", "budget.get_standard_budget", "budget.get_stress",
         "budget_plan.get_budget_plan_route", "budget_plan.get_budget_status",
+        "budget_plan.get_budget_plans_data",
         "financial.get_financial_stress",
         "early_warning.get_alerts", "early_warning.dismiss_alert",
         "expenses.add_expense", "expenses.get_expense", "expenses.update_expense", "expenses.delete_expense",
@@ -261,6 +262,12 @@ def register_auth_middleware(app):
         if not user_id:
             return jsonify({"error": "נדרשת התחברות"}), 401
 
+        # נתיב שאינו רשום באף אחד מהמסכים — סגור כברירת מחדל.
+        # בלעדי הבדיקה הזו, כל נתיב חדש שנשכח לרשום היה פתוח לכל
+        # משתמש מחובר, כלומר דליפת נתונים שקטה לאחר כל הוספת route.
+        if request.endpoint not in admin_endpoints | household_endpoints:
+            return jsonify({"error": "אין הרשאה לפעולה זו"}), 403
+
         db = SessionLocal()
         try:
             user = db.query(User).filter(User.user_id == user_id).first()
@@ -278,17 +285,20 @@ def register_auth_middleware(app):
             if request.endpoint == "users.create_user":
                 return jsonify({"error": "יש להשתמש בנתיב ההרשמה המאובטח"}), 403
 
-            if request.endpoint == "users.get_all_users" or request.endpoint not in household_endpoints:
-                return jsonify({"error": "אין הרשאה לפעולה זו"}), 403
-
             request_user_id = (request.view_args or {}).get("user_id")
             if request_user_id is None:
                 request_user_id = request.args.get("user_id", type=int)
             payload = request.get_json(silent=True) or {}
             if request_user_id is None:
                 request_user_id = payload.get("user_id")
-            if request_user_id is not None and int(request_user_id) != user.user_id:
-                return jsonify({"error": "אין הרשאה למשק בית זה"}), 403
+            if request_user_id is not None:
+                # פרמטר לא מספרי (?user_id=abc) הוא בקשה פגומה — 400 ולא 500
+                try:
+                    request_user_id = int(request_user_id)
+                except (TypeError, ValueError):
+                    return jsonify({"error": "מזהה משק הבית אינו תקין"}), 400
+                if request_user_id != user.user_id:
+                    return jsonify({"error": "אין הרשאה למשק בית זה"}), 403
 
             owned_resource = _get_owned_resource(db, request.endpoint, request.view_args or {})
             if owned_resource is False:

@@ -109,6 +109,8 @@ def get_budget_status():
     for the current month, plus any active EarlyWarning alerts.
     """
     user_id = request.args.get("user_id", type=int)
+    if user_id is None:
+        return jsonify({"success": False, "message": "חסר user_id"}), 400
 
     # defaults to current year/month
     today = date.today()
@@ -233,6 +235,8 @@ def get_budget_plans_data():
     Use: GET /budget/plans?user_id=1&year=2026&month=7
     """
     user_id = request.args.get("user_id", type=int)
+    if user_id is None:
+        return jsonify({"success": False, "message": "חסר user_id"}), 400
     today = date.today()
     year = request.args.get("year", today.year, type=int)
     month = request.args.get("month", today.month, type=int)
