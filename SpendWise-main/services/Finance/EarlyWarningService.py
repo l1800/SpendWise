@@ -57,7 +57,9 @@ class EarlyWarningService:
         total_spent = sum(v["total"] for v in spent_map.values())
         fixed_cids = {
             cid for (cid,) in self.session.query(CategoryStandard.category_id)
-            .filter(CategoryStandard.is_fixed_cost.is_(True))
+            # is_fixed_cost עמודה מספרית (BIT) ולא בוליאני של פייתון:
+            # .is_(True) מתרגם ל-"IS 1" ש-SQL Server דוחה, ולכן == True
+            .filter(CategoryStandard.is_fixed_cost == True)  # noqa: E712
             .all()
         }
 
