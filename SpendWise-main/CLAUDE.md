@@ -157,7 +157,7 @@
 |---|-------------|------------|--------|
 | 12 | יצירת המלצות טקסט | `FinancialHealthService.build_explanation()` | 🟡 בסיסי |
 | 13 | הסבר חכם V1 | `build_smart_explanation()` | ✅ גמור |
-| 14 | הסבר חכם V2 | `build_smart_explanation_v2()` | 🟡 קיים, ריק |
+| 14 | הסבר חכם V2 | `build_smart_explanation_v2()` | ✅ גמור — ברירת המחדל |
 
 ### 🔵 שלב 6: מערכות מתקדמות
 

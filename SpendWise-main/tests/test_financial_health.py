@@ -156,6 +156,23 @@ class HealthScoreTest(unittest.TestCase):
         text = svc.calculate_financial_score(1, 2026, 11)["explanation"]
         self.assertTrue(text)
 
+    def test_calm_explanation_is_single_sentence(self):
+        svc = self._service(10, 10, 10)
+        text = svc.calculate_financial_score(1, 2026, 11)["explanation"]
+        self.assertEqual(text, "המצב הפיננסי יציב יחסית.")
+
+    def test_explanation_lists_each_risk_factor(self):
+        svc = self._service(90, 90, 90)
+        text = svc.calculate_financial_score(1, 2026, 11)["explanation"]
+        self.assertIn("קפיצות", text)
+        self.assertIn("מגמת עלייה", text)
+        self.assertIn("עומס פיננסי", text)
+
+    def test_explanation_has_no_warning_emoji(self):
+        svc = self._service(90, 90, 0)
+        text = svc.calculate_financial_score(1, 2026, 11)["explanation"]
+        self.assertNotIn("⚠", text)
+
 
 class _PressureRepo(FinancialRepository):
     """FinancialRepository בלי מסד נתונים: הסכומים נקבעים מראש."""

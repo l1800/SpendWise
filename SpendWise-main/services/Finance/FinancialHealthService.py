@@ -118,11 +118,10 @@ class FinancialHealthService:
         return sentence
 
     # =========================
-    # שכבה 5: הסבר חכם V2 (משופר, משולב)
+    # שכבה 5: הסבר חכם V2 (משולב — ברירת המחדל)
     # =========================
-    # =========================
-    # שכבה 4: הסבר חכם V3 (משודרג)
-    # =========================
+    # בונה רשימת גורמים שלכל אחד מהם ציון לחץ מעל 70 (חומרה גבוהה),
+    # ומוסיף אזהרה כשיש שילוב של שני גורמים — שילוב חמור מסכום חלקיו.
     def build_smart_explanation_v2(self, m):
 
         spike = m["spike"]
@@ -149,13 +148,13 @@ class FinancialHealthService:
         # =========================
 
         if spike > 70 and behavior > 70:
-            explanation.append("⚠️ שילוב מסוכן: גם קפיצות וגם מגמה ארוכת טווח")
+            explanation.append("שילוב מסוכן: גם קפיצות וגם מגמה ארוכת טווח")
 
         if behavior > 70 and budget > 70:
-            explanation.append("⚠️ לחץ מתמשך + עומס תקציבי")
+            explanation.append("לחץ מתמשך + עומס תקציבי")
 
         if spike > 70 and budget > 70:
-            explanation.append("⚠️ תנודתיות יחד עם עומס פיננסי")
+            explanation.append("תנודתיות יחד עם עומס פיננסי")
 
         # =========================
         # מצב רגוע
@@ -164,4 +163,6 @@ class FinancialHealthService:
         if not explanation:
             explanation.append("המצב הפיננסי יציב יחסית")
 
-        return ". ".join(explanation)
+        # ההסבר נקרא בממשק, ושם הוא מוצג כ"המלצה". משפט שמסתיים בלי נקודה
+        # נראה קטוע, וסימן "⚠️" אינו קריא בכל גופן.
+        return ". ".join(explanation) + "."
