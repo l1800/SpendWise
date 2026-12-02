@@ -62,8 +62,12 @@ class FinancialStressService:
 
         total_score = 0
         total_weight = 0
+        # הוצאות קבועות (שכר דירה, הלוואות, ביטוחים) אינן מלמדות על התנהגות
+        # הצריכה: הן אינן משתנות בכוונת המשתמש. קפיצה בהם (כגון חודש חג)
+        # לא אמורה להעלות את ציון הלחץ — התראת שווא על דבר שאי אפשר לקצץ.
+        flexible_rows = [r for r in rows if not r.get("is_fixed_cost")]
 
-        for r in rows:
+        for r in flexible_rows:
 
             current = r.get("current_month_amount", 0)
             previous = r.get("previous_month_amount", 0)
@@ -78,6 +82,10 @@ class FinancialStressService:
             weight = max(current, previous)
             total_score += category_score * weight
             total_weight += weight
+
+        # אם כל הקטגוריות קבועות — אין מה לנתח, לא "אפס לחץ" אלא "אין נתונים"
+        if not flexible_rows:
+            return {"spike_stress": 0}
 
         final_score = total_score / total_weight if total_weight else 0
 
