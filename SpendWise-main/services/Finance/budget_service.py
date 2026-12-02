@@ -59,8 +59,11 @@ class BudgetService:
             # המרה ל-float כדי למנוע Decimal issues
             amount = float(row.total_amount)
 
-            # בדיקה אם הקטגוריה חיונית לפי Category_Standards
-            if row.is_essential:
+            # בדיקה אם הקטגוריה חיונית לפי Category_Standards.
+            # LEFT JOIN מחזיר None לקטגוריה בלי סטנדרט — היא נחשבת ל"רצון".
+            is_essential = bool(row.is_essential)
+
+            if is_essential:
                 essential_total += amount
                 category_type = "צורך חיוני"
             else:
@@ -71,7 +74,7 @@ class BudgetService:
             categories.append({
                 "category_id": row.category_id,
                 "category_name": row.category_name,
-                "is_essential": row.is_essential,
+                "is_essential": is_essential,
                 "category_type": category_type,
                 "total_amount": amount
             })
