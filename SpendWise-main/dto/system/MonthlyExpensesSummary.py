@@ -1,7 +1,8 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 
 
-class MonthlyExpensesSummaryCreateDTO(BaseModel):
+class MonthlyExpensesSummaryCreateDTO(StrictInput):
     user_id: int
     category_id: int
     month_year: str

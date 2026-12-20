@@ -99,9 +99,9 @@ def allocate_cuts():
             "result": result
         }), 200
 
-    except Exception as e:
+    except Exception:
         session.rollback()
-        return jsonify({"error": str(e)}), 400
+        raise
 
     finally:
         session.close()

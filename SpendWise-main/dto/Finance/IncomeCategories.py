@@ -1,7 +1,8 @@
 from pydantic import BaseModel, ConfigDict
+from dto.core.strict_dto import StrictInput
 
 
-class IncomeCategoryCreateDTO(BaseModel):
+class IncomeCategoryCreateDTO(StrictInput):
     category_name: str
 
 

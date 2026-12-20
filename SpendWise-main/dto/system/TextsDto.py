@@ -2,6 +2,7 @@
 from typing import Optional
 
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 
 
 class TextsCreateDto(BaseModel):
@@ -13,7 +14,7 @@ class TextsResponseDto(BaseModel):
     the_text: str
 
 
-class CategoryTypeDTO(BaseModel):
+class CategoryTypeDTO(StrictInput):
     category_type_id: int
     category_type_name: str
 

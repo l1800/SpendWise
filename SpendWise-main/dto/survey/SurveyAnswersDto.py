@@ -1,8 +1,9 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 
 
 
-class SurveyAnswerCreateDTO(BaseModel):
+class SurveyAnswerCreateDTO(StrictInput):
     survey_id: int
     question_code: str
     question_text: str

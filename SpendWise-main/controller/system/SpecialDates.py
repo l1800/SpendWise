@@ -54,7 +54,7 @@ def get_by_id(type_id):
 def update(type_id):
     session, service = get_service()
     try:
-        dto = SpecialDateCreateDTO(**request.get_json())
+        dto = SpecialDateCreateDTO(**(request.get_json(silent=True) or {}))
         obj = service.update(type_id, dto)
 
         if not obj:

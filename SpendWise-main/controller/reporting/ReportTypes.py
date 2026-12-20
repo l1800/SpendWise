@@ -26,13 +26,13 @@ def get_by_id(report_type_id):
 """
 @report_types_bp.route("", methods=["POST"])
 def create():
-    data = request.get_json()
+    data = request.get_json(silent=True)
     r = service.create(data["report_type_name"])
     return jsonify({"report_type_id": r.report_type_id}), 201
 
 @report_types_bp.route("/<int:report_type_id>", methods=["PUT"])
 def update(report_type_id):
-    data = request.get_json()
+    data = request.get_json(silent=True)
     r = service.update(report_type_id, data["report_type_name"])
     if not r:
         return jsonify({"error": "Not found"}), 404

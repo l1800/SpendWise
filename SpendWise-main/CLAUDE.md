@@ -14,7 +14,7 @@
 
 ```
 פרויקט כלכלה נבונה/
-├── main.py                  # Flask app + בדיקות הרצה (test_allocate_edge_cases)
+├── main.py                  # Flask app, חיבור ה-blueprints ומטפל השגיאות המרכזי
 ├── db_connection.py          # חיבור SQLAlchemy ל-SQL Server
 ├── models/                   # SQLAlchemy ORM Models
 │   ├── base.py               # Base = declarative_base()
@@ -190,9 +190,23 @@
   - `tests/test_budget_coverage.py` — 6 בדיקות לוגיקת כיסוי התקציב: תקרת
     החיוני לפי נפשות, הגנת הוצאות קבועות ומסגרת התכנית. בלי מסד ובלי רשת.
   - `tests/test_api_access.py` — 20 בדיקות גישה לנתיבי ה-API (התחברות, הרשאות,
-    deny-by-default, משק בית של אחר → 403, קלט פגום → 400). דורשות מסד ובמחשב
-    המפתח רצות; ב-CI מדלגות על עצמן.
-- GitHub Actions: `.github/workflows/tests.yml` (התהליך של PyPI הוסר — הפרויקט אינו חבילה)
+    deny-by-default, משק בית של אחר → 403, קלט פגום → 400). דורשות מסד; במחשב
+    המפתח רצות מול SQL Server, וב-CI מול SQLite שנבנה באותה הרצה.
+- GitHub Actions: `.github/workflows/tests.yml` — מריץ את כל הבדיקות מול
+  `SPENDWISE_DATABASE_URL=sqlite:///./spendwise-ci.db`. (התהליך של PyPI הוסר
+  — הפרויקט אינו חבילה.)
+
+### מה עודכן בסקירת האיכות (עותק אחד לכל דאגה)
+- `services/container.py` — הרכבה מרכזית אחת של שרשרת שירותי התקציב, לשימוש
+  גם בקונטרולר וגם בג'וב החודשי (`build_plan_service`, `build_monthly_services`).
+- `controller/core/error_handlers.py` — מטפל שגיאות מרכזי: `ValidationError`→400,
+  `IntegrityError`→409, וכל השאר→500 עם מזהה `reference` בלוג בלבד. אין יותר
+  `str(exc)` בתגובת ה-API.
+- `dto/core/strict_dto.py` — `StrictInput` (`extra="forbid"`) לכל ה-DTO של בקשות
+  יצירה/עדכון: מפתח לא מוכר ב-JSON → 400.
+- `client/src/dashboardData.ts` — איחוד תוצאות עשרת קריאות ה-API לתצוגה, בלי
+  נתוני דמה. שלושת מקורות הליבה (נטו, סיכום הוצאות, ציון לחץ) חסרים → מסך
+  שגיאה; כשל חלקי → סימון "החיבור לשרת חלקי".
 
 ---
 

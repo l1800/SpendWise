@@ -12,6 +12,3 @@ email-validator>=2.0,<3
 
 # ── משימות מתוזמנות (jobs/monthly_budget_job.py) ──
 APScheduler>=3.10,<4
-
-# ── בניית ספר הפרויקט (build_book.py) ──
-python-docx>=1.1,<2

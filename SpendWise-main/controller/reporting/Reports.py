@@ -16,7 +16,7 @@ reports_bp = Blueprint("reports", __name__, url_prefix='/reports')
 
 @reports_bp.route('', methods=['POST'])
 def create():
-    dto = ReportCreateDTO(**request.get_json())
+    dto = ReportCreateDTO(**(request.get_json(silent=True) or {}))
     report = service.create_report(dto)
     return jsonify({"report_id": report.report_id}), 201
 
@@ -70,7 +70,7 @@ def get_by_user(user_id):
 
 @reports_bp.route('/<int:report_id>', methods=['PUT'])
 def update(report_id):
-    dto = ReportCreateDTO(**request.get_json())
+    dto = ReportCreateDTO(**(request.get_json(silent=True) or {}))
     r = service.update(report_id, dto)
 
     if not r:

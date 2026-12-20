@@ -1,9 +1,10 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import datetime
 from typing import Optional, List
 
 
-class SavingsGoalCreateDTO(BaseModel):
+class SavingsGoalCreateDTO(StrictInput):
     user_id: int
     name: str
     category_id: Optional[int] = None
@@ -19,7 +20,7 @@ class SavingsGoalResponseDTO(SavingsGoalCreateDTO):
         from_attributes = True
 
 
-class SavingsTransactionDTO(BaseModel):
+class SavingsTransactionDTO(StrictInput):
     id: int
     goal_id: int
     amount: float
@@ -30,7 +31,7 @@ class SavingsTransactionDTO(BaseModel):
         from_attributes = True
 
 
-class OneTimeExpenseDTO(BaseModel):
+class OneTimeExpenseDTO(StrictInput):
     user_id: int
     goal_name: str
     amount: float

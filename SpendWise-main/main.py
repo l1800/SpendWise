@@ -21,7 +21,6 @@ Base.metadata.create_all(bind=engine)
 # ==========================================
 
 from controller.core.categories_controller import categories_blueprint
-from controller.core.users_controller import users_blueprint
 from controller.core.CategoryStandard import category_standard_bp
 from controller.core.UserCategoryGoal import user_goal_blueprint
 from controller.core.UserCategoryPreference import user_preferences_blueprint
@@ -60,6 +59,15 @@ from controller.Finance.EarlyWarning import early_warning_bp
 from controller.system.AdminAnalytics import admin_analytics_bp
 from controller.system.Assistant import assistant_bp
 
+import logging
+
+logging.basicConfig(
+    level=os.environ.get("SPENDWISE_LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+
+from controller.core.error_handlers import register_error_handlers
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SPENDWISE_SESSION_SECRET") or os.urandom(32)
 app.config.update(
@@ -70,7 +78,6 @@ app.config.update(
 )
 
 app.register_blueprint(categories_blueprint)
-app.register_blueprint(users_blueprint)
 
 app.register_blueprint(expenses_blueprint)
 app.register_blueprint(expense_types_blueprint)
@@ -113,6 +120,7 @@ app.register_blueprint(early_warning_bp)
 app.register_blueprint(admin_analytics_bp)
 app.register_blueprint(assistant_bp)
 register_auth_middleware(app)
+register_error_handlers(app)
 
 @app.route('/')
 def home():

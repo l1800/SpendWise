@@ -29,7 +29,7 @@ def get_service():
 def add_expense():
     session, service = get_service()
     try:
-        payload = request.get_json() or {}
+        payload = request.get_json(silent=True) or {}
         payload["user_id"] = g.current_user.user_id
         dto = ExpenseCreateDTO(**payload)
         expense = service.add_expense(dto)
@@ -67,7 +67,7 @@ def get_expense(expense_id):
 def update_expense(expense_id):
     session, service = get_service()
     try:
-        payload = request.get_json() or {}
+        payload = request.get_json(silent=True) or {}
         payload["user_id"] = g.current_user.user_id
         dto = ExpenseCreateDTO(**payload)
         expense = service.update_expense(expense_id, dto)

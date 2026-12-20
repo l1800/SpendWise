@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict
+from dto.core.strict_dto import StrictInput
 
 # DTO בסיסי (לקריאה)
 class ExpenseTypeDTO(BaseModel):
@@ -8,5 +9,5 @@ class ExpenseTypeDTO(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 # DTO ליצירה/עדכון (ל־POST/PUT)
-class ExpenseTypeCreateDTO(BaseModel):
+class ExpenseTypeCreateDTO(StrictInput):
     ExpenseTypeName: str

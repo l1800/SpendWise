@@ -17,7 +17,7 @@ forecast_ranges_blueprint = Blueprint(
 
 @forecast_ranges_blueprint.route('', methods=['POST'])
 def add_range():
-    dto = ForecastRangeDTO(**request.get_json())
+    dto = ForecastRangeDTO(**(request.get_json(silent=True) or {}))
 
     forecast_range = service.add_range(dto)
 
@@ -55,7 +55,7 @@ def get_range(range_id):
 
 @forecast_ranges_blueprint.route('/<int:range_id>', methods=['PUT'])
 def update_range(range_id):
-    dto = ForecastRangeDTO(**request.get_json())
+    dto = ForecastRangeDTO(**(request.get_json(silent=True) or {}))
 
     forecast_range = service.update_range(
         range_id,

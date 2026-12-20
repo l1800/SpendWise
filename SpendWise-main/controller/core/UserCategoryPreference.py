@@ -31,7 +31,7 @@ def set_preferences():
     session, service = get_service()
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
         dto_list = [
             UserCategoryPreferenceCreateDTO(**item)
@@ -44,12 +44,9 @@ def set_preferences():
             "message": "Preferences saved"
         }), 201
 
-    except Exception as e:
+    except Exception:
         session.rollback()
-
-        return jsonify({
-            "error": str(e)
-        }), 400
+        raise
 
     finally:
         session.close()

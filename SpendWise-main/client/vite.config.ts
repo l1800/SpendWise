@@ -8,7 +8,7 @@ export default defineConfig({
     proxy: {
       '/auth': 'http://localhost:5000',
       '/budget': 'http://localhost:5000',
-      '/users': 'http://localhost:5000',
+      '/cut': 'http://localhost:5000',
       '/expenses': 'http://localhost:5000',
       '/income': 'http://localhost:5000',
       '/income_categories': 'http://localhost:5000',

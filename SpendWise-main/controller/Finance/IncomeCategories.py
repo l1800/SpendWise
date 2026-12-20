@@ -15,7 +15,7 @@ income_categories_blueprint = Blueprint(
 
 @income_categories_blueprint.route('', methods=['POST'])
 def create_category():
-    dto = IncomeCategoryCreateDTO(**request.get_json())
+    dto = IncomeCategoryCreateDTO(**(request.get_json(silent=True) or {}))
     category = service.create_category(dto)
     return jsonify({"category_id": category.category_id}), 201
 
@@ -38,7 +38,7 @@ def get_category(category_id):
 
 @income_categories_blueprint.route('/<int:category_id>', methods=['PUT'])
 def update_category(category_id):
-    dto = IncomeCategoryCreateDTO(**request.get_json())
+    dto = IncomeCategoryCreateDTO(**(request.get_json(silent=True) or {}))
     category = service.update_category(category_id, dto)
     if not category:
         return jsonify({"error": "Category not found"}), 404

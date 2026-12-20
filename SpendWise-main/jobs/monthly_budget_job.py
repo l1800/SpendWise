@@ -4,64 +4,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from db_connection import SessionLocal
 
 from repositories.core.Users import UserRepository
-from repositories.Finance.BudgetPlanRepository import BudgetPlanRepository
-from repositories.Finance.BudgetRepository import BudgetRepository
-from repositories.core.UserCategoryPreferenceRepository import UserCategoryPreferenceRepository
-from repositories.core.CategoryStandard import CategoryStandardRepository
-from repositories.system.MonthlyExpensesSummary import MonthlyExpensesSummaryRepository
-from repositories.system.EarlyWarningAlert import EarlyWarningAlertRepository
-from repositories.system.SpecialPeriodSummary import SpecialPeriodSummaryRepository
-from repositories.core.UserCategoryGoalRepository import UserCategoryGoalRepository
-from repositories.core.UserSavingGoalRepository import UserSavingGoalRepository
-
-from services.Finance.budget_service import BudgetService
-from services.Finance.EarlyWarningService import EarlyWarningService
-from services.system.MonthlyExpensesSummary import MonthlyExpensesSummaryService
-from services.system.SpecialPeriodSummary import SpecialPeriodService
-from services.Finance.GradualBudgetService import GradualBudgetService
-from services.Finance.CategoryBehaviorService import CategoryBehaviorService
-from services.Finance.BehaviorStressService import BehaviorStressService
-from services.Finance.HolidayAdjustmentService import HolidayAdjustmentService
-from services.core.UserSavingGoalService import UserSavingGoalService
-
-
-def _build_services(session):
-    """בונה את כל ה-services וה-repositories ל-session נתון."""
-    user_repo = UserRepository(session)
-    budget_repo = BudgetRepository(session)
-    preference_repo = UserCategoryPreferenceRepository(session)
-    standard_repo = CategoryStandardRepository(session)
-    monthly_repo = MonthlyExpensesSummaryRepository(session)
-    special_period_repo = SpecialPeriodSummaryRepository(session)
-    special_period_service = SpecialPeriodService(special_period_repo)
-    alert_repo = EarlyWarningAlertRepository(session)
-    plan_repo = BudgetPlanRepository(session)
-    user_goal_repo = UserCategoryGoalRepository(session)
-    saving_goal_repo = UserSavingGoalRepository(session)
-
-    budget_service = BudgetService(budget_repo)
-    monthly_service = MonthlyExpensesSummaryService(monthly_repo, special_period_service)
-    behavior_stress = BehaviorStressService(monthly_repo, monthly_service)
-    category_behavior = CategoryBehaviorService()
-    holiday_adjustment = HolidayAdjustmentService(session)
-    early_warning = EarlyWarningService(session, alert_repo)
-    saving_goal_service = UserSavingGoalService(saving_goal_repo)
-
-    gradual_service = GradualBudgetService(
-        session=session,
-        budget_service=budget_service,
-        monthly_analysis_service=monthly_service,
-        behavior_stress_service=behavior_stress,
-        category_behavior_service=category_behavior,
-        holiday_adjustment_service=holiday_adjustment,
-        special_period_service=special_period_service,
-        budget_plan_repository=plan_repo,
-        user_goal_repo=user_goal_repo,
-        preference_repo=preference_repo,
-        standard_repo=standard_repo,
-    )
-
-    return gradual_service, plan_repo, saving_goal_service
+from services.container import build_monthly_services
 
 
 def generate_monthly_budgets():
@@ -79,7 +22,7 @@ def generate_monthly_budgets():
 
         for user in users:
             try:
-                gradual_service, plan_repo, saving_goal_service = _build_services(session_obj)
+                gradual_service, plan_repo, saving_goal_service = build_monthly_services(session_obj)
 
                 # ======================================================
                 # שלב 1 — בניית תוכנית תקציבית

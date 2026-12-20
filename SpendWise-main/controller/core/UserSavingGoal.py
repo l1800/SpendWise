@@ -22,7 +22,7 @@ def save_goal():
     session, service = get_service()
 
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
         dto = UserSavingGoalDTO(
             user_id=data["user_id"],
@@ -41,8 +41,9 @@ def save_goal():
             "target_amount": result.target_amount
         }), 200
 
-    except Exception as e:
-        return jsonify({"error": str(e)}), 400
+    except Exception:
+        # הפרטים המלאים נרשמים בלוג ובידי מטפל השגיאות המרכזי בלבד.
+        raise
 
     finally:
         session.close()

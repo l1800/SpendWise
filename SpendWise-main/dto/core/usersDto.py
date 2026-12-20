@@ -1,4 +1,5 @@
 from pydantic import BaseModel, EmailStr
+from dto.core.strict_dto import StrictInput
 from datetime import datetime
 
 
@@ -8,7 +9,7 @@ class UserBaseDTO(BaseModel):
     email: EmailStr
 
 
-class UserCreateDTO(UserBaseDTO):
+class UserCreateDTO(StrictInput, UserBaseDTO):
     password_hash: str
     family_size: int
 
@@ -19,7 +20,7 @@ class UserResponseDTO(UserBaseDTO):
 
     class Config:
         from_attributes = True
-class UserUpdateDTO(BaseModel):
+class UserUpdateDTO(StrictInput):
     first_name: str | None = None
     last_name: str | None = None
     email: EmailStr | None = None

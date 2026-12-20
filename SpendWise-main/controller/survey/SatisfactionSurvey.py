@@ -24,7 +24,7 @@ def get_service():
 def create_survey():
     session, service = get_service()
     try:
-        dto = SatisfactionSurveyCreateDTO(**request.get_json())
+        dto = SatisfactionSurveyCreateDTO(**(request.get_json(silent=True) or {}))
         survey = service.create(dto)
         return jsonify({"survey_id": survey.survey_id}), 201
     finally:
@@ -62,7 +62,7 @@ def get_survey(survey_id):
 def update_survey(survey_id):
     session, service = get_service()
     try:
-        feedback = request.get_json().get("feedback")
+        feedback = (request.get_json(silent=True) or {}).get("feedback")
         survey = service.update(survey_id, feedback)
         if not survey:
             return jsonify({"error": "Survey not found"}), 404

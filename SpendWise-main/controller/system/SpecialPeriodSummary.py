@@ -60,7 +60,7 @@ def get_by_id(summary_id):
 def update(summary_id):
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
         obj = service.update(
             summary_id,
@@ -96,7 +96,7 @@ def delete(summary_id):
 def handle():
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
         result = service.handle_expense(
             user_id=data["user_id"],

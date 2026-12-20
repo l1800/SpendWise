@@ -45,3 +45,11 @@ client/fronted/
 *.log
 *.db.backup*
 spendwise-dev.backup*.db
+
+# קבצי עבודה זמניים (סקריפטים חד-פעמיים ופלטי טרמינל)
+_*.py
+_*.txt
+
+# מסד הבדיקות שנבנה ב-CI
+spendwise-ci.db
+*.db-journal

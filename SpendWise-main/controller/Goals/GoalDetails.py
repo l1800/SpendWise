@@ -18,7 +18,7 @@ goal_details_blueprint = Blueprint(
 
 @goal_details_blueprint.route('', methods=['POST'])
 def add_detail():
-    dto = GoalDetailsDto(**request.get_json())
+    dto = GoalDetailsDto(**(request.get_json(silent=True) or {}))
 
     detail = service.add_detail(dto)
 
@@ -82,7 +82,7 @@ def get_details_by_goal(goal_id):
 
 @goal_details_blueprint.route('/<int:detail_id>', methods=['PUT'])
 def update_detail(detail_id):
-    dto = GoalDetailsDto(**request.get_json())
+    dto = GoalDetailsDto(**(request.get_json(silent=True) or {}))
 
     detail = service.update_detail(
         detail_id,

@@ -67,14 +67,14 @@
 .primary-button svg, .secondary-button svg { width: 17px; height: 17px; }
 .secondary-button { border-color: #dae1df; background: white; color: #3c6173; }
 .secondary-button:hover { background: #f3f7f6; }
-.demo-notice { display: flex; align-items: center; gap: 10px; margin: -7px 0 18px; padding: 9px 12px; border: 1px solid #eadfc9; border-radius: 6px; background: #fbf6eb; color: #8d7146; animation: reveal .35s both; }
-.demo-notice.live { display: none; }
-.demo-notice.partial { border-color: #eadfc9; }
+.connection-notice { display: flex; align-items: center; gap: 10px; margin: -7px 0 18px; padding: 9px 12px; border: 1px solid #eadfc9; border-radius: 6px; background: #fbf6eb; color: #8d7146; animation: reveal .35s both; }
+.connection-notice.live { display: none; }
+.connection-notice.partial { border-color: #eadfc9; }
 .notice-symbol { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #f1e3c9; }
 .notice-symbol svg { width: 15px; }
-.demo-notice > span:last-child { display: grid; gap: 1px; }
-.demo-notice strong { font-size: 11px; font-weight: 700; }
-.demo-notice small { font-size: 10px; }
+.connection-notice > span:last-child { display: grid; gap: 1px; }
+.connection-notice strong { font-size: 11px; font-weight: 700; }
+.connection-notice small { font-size: 10px; }
 .metric-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 13px; animation: reveal .5s .04s both; }
 .metric-card, .panel { border: 1px solid #e9e8e1; border-radius: 7px; background: var(--white); }
 .metric-card { position: relative; min-height: 163px; overflow: hidden; padding: 17px 18px 14px; }
@@ -485,8 +485,8 @@
   .page-footer { gap: 7px; font-size: 8px; }
   .page-footer > span:nth-child(2) { display: none; }
   .footer-status { font-size: 8px; }
-  .demo-notice { align-items: flex-start; margin-bottom: 12px; }
-  .demo-notice small { line-height: 1.45; }
+  .connection-notice { align-items: flex-start; margin-bottom: 12px; }
+  .connection-notice small { line-height: 1.45; }
   .entry-modal { padding: 18px; }
 }
 

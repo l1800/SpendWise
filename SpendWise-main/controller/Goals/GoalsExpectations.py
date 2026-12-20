@@ -13,7 +13,7 @@ expectations_bp = Blueprint("goals_expectations", __name__)
 
 @expectations_bp.route('', methods=['POST'])
 def create_expectation():
-    dto = GoalsExpectationsDto(**request.get_json())
+    dto = GoalsExpectationsDto(**(request.get_json(silent=True) or {}))
     expectation = service.create_expectation(dto)
     return jsonify({"expectation_id": expectation.expectation_id}), 201
 
@@ -45,7 +45,7 @@ def get_expectations_by_user(user_id):
 
 @expectations_bp.route('/<int:expectation_id>', methods=['PUT'])
 def update_expectation(expectation_id):
-    dto = GoalsExpectationsDto(**request.get_json())
+    dto = GoalsExpectationsDto(**(request.get_json(silent=True) or {}))
     expectation = service.update_expectation(expectation_id, dto)
     if not expectation:
         return jsonify({"error": "not found"}), 404

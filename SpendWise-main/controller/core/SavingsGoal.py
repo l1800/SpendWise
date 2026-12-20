@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, g, request, jsonify
 from db_connection import SessionLocal
 
 from services.core.SavingsGoalService import SavingsGoalService
@@ -50,9 +50,12 @@ def get_by_user(user_id):
 def create_goal():
     session, service = get_service()
     try:
-        data = request.get_json()
+        # משק הבית נקבע לפי המשתמש המחובר — לא לפי מה שנשלח בגוף הבקשה.
+        if (request.get_json(silent=True) or {}).get("user_id") not in (None, g.current_user.user_id):
+            return jsonify({"error": "אין הרשאה למשק בית זה"}), 403
+        data = request.get_json(silent=True) or {}
         goal = service.create_goal(
-            user_id=data["user_id"],
+            user_id=g.current_user.user_id,
             name=data["name"],
             target_amount=data.get("target_amount"),
             category_id=data.get("category_id")
@@ -78,7 +81,7 @@ def delete_goal(id):
 def deposit(goal_id):
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         txn = service.deposit(goal_id, data["amount"],
                               data.get("description", "הפקדה"))
         return jsonify({"id": txn.id, "amount": txn.amount, "description": txn.description}), 201
@@ -90,7 +93,7 @@ def deposit(goal_id):
 def withdraw(goal_id):
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         txn = service.withdraw(goal_id, data["amount"],
                                data.get("description", "משיכה"))
         return jsonify({"id": txn.id, "amount": txn.amount, "description": txn.description}), 201
@@ -139,9 +142,9 @@ def check_one_time_expense():
     """
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         result = service.check_savings_for_expense(
-            user_id=data["user_id"],
+            user_id=g.current_user.user_id,
             category_id=data["category_id"],
             amount=data["amount"]
         )
@@ -166,9 +169,11 @@ def process_one_time_expense():
     """
     session, service = get_service()
     try:
-        data = request.get_json()
+        if (request.get_json(silent=True) or {}).get("user_id") not in (None, g.current_user.user_id):
+            return jsonify({"error": "אין הרשאה למשק בית זה"}), 403
+        data = request.get_json(silent=True) or {}
         result = service.process_one_time_expense(
-            user_id=data["user_id"],
+            user_id=g.current_user.user_id,
             category_id=data["category_id"],
             amount=data["amount"],
             description=data.get("description")

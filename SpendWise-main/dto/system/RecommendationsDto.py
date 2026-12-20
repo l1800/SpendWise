@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 
 
@@ -10,7 +11,7 @@ class TextDTO(BaseModel):
         from_attributes = True
 
 
-class RecommendationCreateDTO(BaseModel):
+class RecommendationCreateDTO(StrictInput):
     user_id: int
     text_id: int
     recommendation_date: date

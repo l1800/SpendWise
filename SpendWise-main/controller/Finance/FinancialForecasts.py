@@ -15,7 +15,7 @@ financial_forecasts_blueprint = Blueprint('financial_forecasts', __name__, url_p
 # --- CREATE ---
 @financial_forecasts_blueprint.route('', methods=['POST'])
 def add_forecast():
-    dto = FinancialForecastCreateDto(**request.get_json())  # DTO מיוחד ליצירה
+    dto = FinancialForecastCreateDto(**(request.get_json(silent=True) or {}))  # DTO מיוחד ליצירה
     forecast = service.add_forecast(dto)
     return jsonify({"forecast_id": forecast.forecast_id}), 201
 
@@ -66,7 +66,7 @@ def get_forecast(forecast_id):
 # --- UPDATE ---
 @financial_forecasts_blueprint.route('/<int:forecast_id>', methods=['PUT'])
 def update_forecast(forecast_id):
-    dto = FinancialForecastCreateDto(**request.get_json())  # DTO ליצירה מתאים גם לעדכון
+    dto = FinancialForecastCreateDto(**(request.get_json(silent=True) or {}))  # DTO ליצירה מתאים גם לעדכון
     forecast = service.update_forecast(forecast_id, dto)
     if not forecast:
         return jsonify({"error": "Forecast not found"}), 404

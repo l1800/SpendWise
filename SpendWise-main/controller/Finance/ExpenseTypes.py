@@ -14,7 +14,7 @@ expense_types_blueprint = Blueprint('expense_types', __name__, url_prefix='/expe
 # ==================== CREATE ====================
 @expense_types_blueprint.route('', methods=['POST'])
 def add_expense_type():
-    dto = ExpenseTypeCreateDTO(**request.get_json())
+    dto = ExpenseTypeCreateDTO(**(request.get_json(silent=True) or {}))
     expense_type = service.add_expense_type(dto)
     return jsonify({"ExpenseTypeId": expense_type.expenseTypeId}), 201
 
@@ -38,7 +38,7 @@ def get_expense_type(type_id):
 # ==================== UPDATE ====================
 @expense_types_blueprint.route('/<int:type_id>', methods=['PUT'])
 def update_expense_type(type_id):
-    dto = ExpenseTypeCreateDTO(**request.get_json())
+    dto = ExpenseTypeCreateDTO(**(request.get_json(silent=True) or {}))
     expense_type = service.update_expense_type(type_id, dto)
     if not expense_type:
         return jsonify({"error": "Expense type not found"}), 404

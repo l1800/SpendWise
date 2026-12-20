@@ -28,7 +28,7 @@ def add_category():
     session, service = get_service()
 
     try:
-        dto = CategoryCreateDTO(**request.get_json())
+        dto = CategoryCreateDTO(**(request.get_json(silent=True) or {}))
 
         category = service.add_category(dto)
 
@@ -37,12 +37,9 @@ def add_category():
             "message": "Category added"
         }), 201
 
-    except Exception as e:
+    except Exception:
         session.rollback()
-
-        return jsonify({
-            "error": str(e)
-        }), 400
+        raise
 
     finally:
         session.close()
@@ -104,7 +101,7 @@ def update_category(category_id):
     session, service = get_service()
 
     try:
-        dto = CategoryCreateDTO(**request.get_json())
+        dto = CategoryCreateDTO(**(request.get_json(silent=True) or {}))
 
         category = service.update_category(
             category_id,
@@ -120,12 +117,9 @@ def update_category(category_id):
             "message": "Category updated"
         })
 
-    except Exception as e:
+    except Exception:
         session.rollback()
-
-        return jsonify({
-            "error": str(e)
-        }), 400
+        raise
 
     finally:
         session.close()
@@ -148,12 +142,9 @@ def delete_category(category_id):
             "message": "Category deleted"
         })
 
-    except Exception as e:
+    except Exception:
         session.rollback()
-
-        return jsonify({
-            "error": str(e)
-        }), 400
+        raise
 
     finally:
         session.close()

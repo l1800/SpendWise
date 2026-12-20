@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import datetime
 from typing import Optional
 
@@ -9,7 +10,7 @@ class CategoryBaseDTO(BaseModel):
     category_description: Optional[str] = None
 
 
-class CategoryCreateDTO(CategoryBaseDTO):
+class CategoryCreateDTO(StrictInput, CategoryBaseDTO):
     pass
 
 

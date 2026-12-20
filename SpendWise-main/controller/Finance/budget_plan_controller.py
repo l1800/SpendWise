@@ -1,83 +1,13 @@
 from flask import Blueprint, jsonify, request
+from sqlalchemy import and_, extract, func
 from datetime import date
 from db_connection import SessionLocal
 
-from services.Finance.BudgetPlanService import BudgetPlanService
-from services.Finance.budget_service import BudgetService
-from services.Finance.CutRankingService import CutRankingService
-from services.Finance.CutAllocationService import CutAllocationService
-from services.Finance.BudgetBuilderService import BudgetBuilderService
-from services.Finance.EarlyWarningService import EarlyWarningService
-from services.system.RecommendationTextService import RecommendationTextService
-from services.system.MonthlyExpensesSummary import MonthlyExpensesSummaryService
-
-from repositories.Finance.BudgetRepository import BudgetRepository
-from repositories.core.UserCategoryPreferenceRepository import UserCategoryPreferenceRepository
-from repositories.core.CategoryStandard import CategoryStandardRepository
-from repositories.core.UserSavingGoalRepository import UserSavingGoalRepository
-from repositories.system.MonthlyExpensesSummary import MonthlyExpensesSummaryRepository
-from repositories.system.EarlyWarningAlert import EarlyWarningAlertRepository
-from repositories.Finance.BudgetPlanRepository import BudgetPlanRepository
-from repositories.Finance.FinancialRepository import FinancialRepository
-from repositories.core.Users import UserRepository
-from services.Finance.FinancialStressService import FinancialStressService
-from services.Finance.BehaviorStressService import BehaviorStressService
-from services.Finance.FinancialHealthService import FinancialHealthService
+from services.container import build_plan_service
 from models.Finance.Incomes import Income
 from models.Finance.IncomeFrequency import IncomeFrequency
 
 budget_plan_controller = Blueprint("budget_plan", __name__)
-
-
-def _build_service(session):
-    """Constructs BudgetPlanService with all dependencies wired."""
-    budget_repo = BudgetRepository(session)
-    preference_repo = UserCategoryPreferenceRepository(session)
-    standard_repo = CategoryStandardRepository(session)
-    saving_repo = UserSavingGoalRepository(session)
-    monthly_repo = MonthlyExpensesSummaryRepository(session)
-    alert_repo = EarlyWarningAlertRepository(session)
-    plan_repo = BudgetPlanRepository(session)
-
-    budget_service = BudgetService(budget_repo)
-    analysis_service = MonthlyExpensesSummaryService(monthly_repo)
-    financial_repo = FinancialRepository(session)
-    financial_health_service = FinancialHealthService(
-        FinancialStressService(financial_repo, analysis_service),
-        BehaviorStressService(financial_repo, analysis_service),
-        financial_repo
-    )
-    user_repo = UserRepository(session)
-
-    ranking_service = CutRankingService(
-        budget_service=budget_service,
-        preference_repo=preference_repo,
-        standard_repo=standard_repo,
-        analysis_service=analysis_service
-    )
-
-    allocation_service = CutAllocationService(
-        budget_service=budget_service,
-        saving_repo=saving_repo,
-        standard_repo=standard_repo
-    )
-
-    early_warning_service = EarlyWarningService(
-        session=session,
-        alert_repo=alert_repo
-    )
-
-    return BudgetPlanService(
-        budget_service=budget_service,
-        cut_ranking_service=ranking_service,
-        cut_allocation_service=allocation_service,
-        builder_service=BudgetBuilderService(),
-        recommendation_service=RecommendationTextService(),
-        early_warning_service=early_warning_service,
-        budget_plan_repository=plan_repo,
-        financial_health_service=financial_health_service,
-        user_repository=user_repo
-    ), plan_repo, early_warning_service
 
 
 # ── build plan (existing) ──
@@ -86,12 +16,12 @@ def _build_service(session):
 def get_budget_plan_route(user_id, year, month):
     session = SessionLocal()
     try:
-        svc, _, _ = _build_service(session)
+        svc, _, _ = build_plan_service(session)
         result = svc.build_plan(user_id=user_id, year=year, month=month)
         return jsonify(result), 200
-    except Exception as ex:
+    except Exception:
         session.rollback()
-        return jsonify({"success": False, "message": str(ex)}), 500
+        raise  # מטפל השגיאות המרכזי מחזיר הודעה כללית ומזהה ללוג
     finally:
         session.close()
 
@@ -115,7 +45,7 @@ def get_budget_status():
 
     session = SessionLocal()
     try:
-        _, plan_repo, early_warning_service = _build_service(session)
+        _, plan_repo, early_warning_service = build_plan_service(session)
 
         # 1. load saved plan
         plan_rows = plan_repo.get_plan_for_month(user_id, year, month)
@@ -134,30 +64,44 @@ def get_budget_status():
                 IncomeFrequency.frequency_id, IncomeFrequency.frequency_name
             ).all()
         }
-        income_total = 0.0
-        month_income = 0.0
-        for inc in session.query(Income).filter(Income.user_id == user_id).all():
-            amount = inc.amount or 0
-            fname = freq_names.get(inc.frequency_id, "")
-            is_this_month = (
-                inc.date is not None
-                and inc.date.year == year
-                and inc.date.month == month
+        # הסכימה עצמה נעשית ב-SQL: GROUP BY לפי תדירות, ועבור ההכנסה
+        # של החודש הנבחר filter נפרד. כך אין טעינת שורות ובחירתן ב-Python,
+        # והביטוי מופיע ב-SQL רק במקום שבו הוא מוגדר (SQL Server
+        # דורש שביטוי ה-GROUP BY יהיה זהה לביטוי הנבחר).
+        in_month = and_(
+            Income.date.is_not(None),
+            extract("year", Income.date) == year,
+            extract("month", Income.date) == month,
+        )
+        by_frequency = func.sum(Income.amount).label("total")
+
+        def _sum_by_frequency(*filters):
+            query = session.query(Income.frequency_id, by_frequency).filter(
+                Income.user_id == user_id, *filters
             )
+            return dict(query.group_by(Income.frequency_id).all())
+
+        all_totals = _sum_by_frequency()
+        month_totals = _sum_by_frequency(in_month)
+
+        def _to_monthly(amount, frequency_id):
+            fname = freq_names.get(frequency_id, "")
             if "חד" in fname or "once" in fname:
                 # הכנסה חד-פעמית אינה הכנסה שוטפת ואינה נספרת לתקציב החודשי
-                monthly = 0.0
-            elif "שנת" in fname or "year" in fname:
-                monthly = amount / 12
-            elif "שבוע" in fname or "week" in fname:
-                monthly = amount * 4.33
-            elif "יומ" in fname or "day" in fname:
-                monthly = amount * 30
-            else:
-                monthly = amount
-            income_total += monthly
-            if is_this_month:
-                month_income += monthly
+                return 0.0
+            if "שנת" in fname or "year" in fname:
+                return amount / 12
+            if "שבוע" in fname or "week" in fname:
+                return amount * 4.33
+            if "יומ" in fname or "day" in fname:
+                return amount * 30
+            return amount
+
+        income_total = 0.0
+        month_income = 0.0
+        for frequency_id in all_totals.keys() | month_totals.keys():
+            income_total += _to_monthly(all_totals.get(frequency_id) or 0, frequency_id)
+            month_income += _to_monthly(month_totals.get(frequency_id) or 0, frequency_id)
 
         plan_rows_total = round(sum(r.planned_amount for r in plan_rows), 2)
         # סך ההוצאות הקשיחות (קבועות + חיוניות) בשורות התכנית. הן תשלום
@@ -169,7 +113,7 @@ def get_budget_status():
         # חישוב מחדש באמצעות אותו בונה שיצר את התכנית — בלי שמירה
         # ל-DB ובלי כתיבת התראות (persist=False).
         try:
-            rebuilt, _, _ = _build_service(session)
+            rebuilt, _, _ = build_plan_service(session)
             fresh = rebuilt.build_plan(
                 user_id=user_id, year=year, month=month, persist=False
             )
@@ -251,9 +195,9 @@ def get_budget_status():
             "status": warning_result,
         }), 200
 
-    except Exception as ex:
+    except Exception:
         session.rollback()
-        return jsonify({"success": False, "message": str(ex)}), 500
+        raise  # מטפל השגיאות המרכזי מחזיר הודעה כללית ומזהה ללוג
     finally:
         session.close()
 
@@ -275,7 +219,7 @@ def get_budget_plans_data():
 
     session = SessionLocal()
     try:
-        _, plan_repo, _ = _build_service(session)
+        _, plan_repo, _ = build_plan_service(session)
         rows = plan_repo.get_plan_for_month(user_id, year, month)
         return jsonify({
             "year": year,
@@ -293,8 +237,8 @@ def get_budget_plans_data():
             ]
         }), 200
 
-    except Exception as ex:
+    except Exception:
         session.rollback()
-        return jsonify({"success": False, "message": str(ex)}), 500
+        raise  # מטפל השגיאות המרכזי מחזיר הודעה כללית ומזהה ללוג
     finally:
         session.close()

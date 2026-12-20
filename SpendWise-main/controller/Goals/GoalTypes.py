@@ -16,7 +16,7 @@ goal_types_bp = Blueprint("goal_types", __name__)
 
 @goal_types_bp.route('', methods=['POST'])
 def create():
-    dto = GoalTypesDto(**request.get_json())
+    dto = GoalTypesDto(**(request.get_json(silent=True) or {}))
     obj = service.create_goal_type(dto)
     return jsonify({"goal_type_id": obj.goal_type_id}), 201
 
@@ -47,7 +47,7 @@ def get_by_id(goal_type_id):
 
 @goal_types_bp.route('/<int:goal_type_id>', methods=['PUT'])
 def update(goal_type_id):
-    dto = GoalTypesDto(**request.get_json())
+    dto = GoalTypesDto(**(request.get_json(silent=True) or {}))
     obj = service.update(goal_type_id, dto)
 
     if not obj:

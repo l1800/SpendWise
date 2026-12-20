@@ -1,7 +1,8 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 
-class SpecialDateCreateDTO(BaseModel):
+class SpecialDateCreateDTO(StrictInput):
     holiday_name: str
     start_date: date
     end_date: date

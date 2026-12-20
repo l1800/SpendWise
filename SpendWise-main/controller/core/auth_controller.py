@@ -58,7 +58,7 @@ def _valid_email(email):
 @auth_blueprint.route("/register", methods=["POST"])
 def register():
     try:
-        data = RegistrationInput.model_validate(request.get_json() or {})
+        data = RegistrationInput.model_validate(request.get_json(silent=True) or {})
     except ValidationError as error:
         return jsonify({"error": "פרטי ההרשמה אינם תקינים"}), 400
 
@@ -99,7 +99,7 @@ def register():
 @auth_blueprint.route("/login", methods=["POST"])
 def login():
     try:
-        data = LoginInput.model_validate(request.get_json() or {})
+        data = LoginInput.model_validate(request.get_json(silent=True) or {})
     except ValidationError:
         return jsonify({"error": "כתובת אימייל או סיסמה שגויות"}), 401
 
@@ -180,7 +180,7 @@ def households():
 
 @auth_blueprint.route("/households/<int:user_id>/role", methods=["PUT"])
 def update_household_role(user_id):
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     role = data.get("role")
     if role not in {"household", "admin"}:
         return jsonify({"error": "תפקיד לא תקין"}), 400
@@ -203,7 +203,7 @@ def update_household_role(user_id):
 
 @auth_blueprint.route("/households/<int:user_id>", methods=["PUT"])
 def update_household(user_id):
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     try:
         family_size = int(data.get("family_size"))
     except (TypeError, ValueError):
@@ -239,7 +239,7 @@ def register_auth_middleware(app):
         "admin_analytics.latest_period",
     }
     household_endpoints = {
-        "auth.me", "auth.household_catalog", "users.get_user_by_id",
+        "auth.me", "auth.household_catalog",
         "budget.get_budget", "budget.get_expenses_by_category", "budget.get_standard_budget", "budget.get_stress",
         "budget_plan.get_budget_plan_route", "budget_plan.get_budget_status",
         "budget_plan.get_budget_plans_data",
@@ -281,9 +281,6 @@ def register_auth_middleware(app):
                 if request.endpoint in admin_endpoints:
                     return None
                 return jsonify({"error": "מסך זה אינו זמין למנהלי מערכת"}), 403
-
-            if request.endpoint == "users.create_user":
-                return jsonify({"error": "יש להשתמש בנתיב ההרשמה המאובטח"}), 403
 
             request_user_id = (request.view_args or {}).get("user_id")
             if request_user_id is None:

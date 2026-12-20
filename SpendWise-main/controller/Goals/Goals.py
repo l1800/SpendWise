@@ -16,7 +16,7 @@ goals_bp = Blueprint("goals", __name__, url_prefix='/goals')
 # ---------- Goals ----------
 @goals_bp.route('', methods=['POST'])
 def create_goal():
-    dto = GoalCreateDTO(**request.get_json())
+    dto = GoalCreateDTO(**(request.get_json(silent=True) or {}))
     goal = service.create_goal(dto)
     return jsonify({"goal_id": goal.goal_id}), 201
 
@@ -42,7 +42,7 @@ def get_goal(goal_id):
 
 @goals_bp.route('/<int:goal_id>', methods=['PUT'])
 def update_goal(goal_id):
-    dto = GoalCreateDTO(**request.get_json())
+    dto = GoalCreateDTO(**(request.get_json(silent=True) or {}))
     goal = service.update_goal(goal_id, dto)
     if not goal:
         return jsonify({"error": "not found"}), 404

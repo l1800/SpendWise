@@ -1,8 +1,9 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 
 
-class ForecastRangeDTO(BaseModel):
+class ForecastRangeDTO(StrictInput):
     range_name: str
 
     class Config:

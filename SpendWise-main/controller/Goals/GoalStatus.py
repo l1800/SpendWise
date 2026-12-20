@@ -15,7 +15,7 @@ goal_status_bp = Blueprint("goal_status", __name__)
 # CREATE
 @goal_status_bp.route('', methods=['POST'])
 def create_status():
-    dto = GoalStatusDTO(**request.get_json())
+    dto = GoalStatusDTO(**(request.get_json(silent=True) or {}))
     status = service.create_status(dto)
     return jsonify({"status_id": status.status_id}), 201
 
@@ -49,7 +49,7 @@ def get_by_id(status_id):
 # UPDATE
 @goal_status_bp.route('/<int:status_id>', methods=['PUT'])
 def update(status_id):
-    dto = GoalStatusDTO(**request.get_json())
+    dto = GoalStatusDTO(**(request.get_json(silent=True) or {}))
     status = service.update(status_id, dto)
 
     if not status:

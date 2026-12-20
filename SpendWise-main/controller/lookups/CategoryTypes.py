@@ -43,14 +43,14 @@ def get_by_id(category_type_id):
 """
 @category_types_bp.route('', methods=['POST'])
 def create():
-    dto = CategoryTypeDTO(**request.get_json())
+    dto = CategoryTypeDTO(**(request.get_json(silent=True) or {}))
     obj = service.create(dto)
     return jsonify({"category_type_id": obj.category_type_id}), 201
 
 
 @category_types_bp.route('/<int:category_type_id>', methods=['PUT'])
 def update(category_type_id):
-    dto = CategoryTypeDTO(**request.get_json())
+    dto = CategoryTypeDTO(**(request.get_json(silent=True) or {}))
     obj = service.update(category_type_id, dto)
 
     if not obj:

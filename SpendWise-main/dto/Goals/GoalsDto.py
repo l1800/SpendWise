@@ -1,8 +1,9 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import datetime, date
 
 
-class GoalCreateDTO(BaseModel):
+class GoalCreateDTO(StrictInput):
     user_id: int
     goal_created_date: datetime
 

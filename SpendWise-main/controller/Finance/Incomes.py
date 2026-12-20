@@ -28,7 +28,7 @@ income_blueprint = Blueprint(
 
 @income_blueprint.route('', methods=['POST'])
 def add_income():
-    payload = request.get_json() or {}
+    payload = request.get_json(silent=True) or {}
     payload["user_id"] = g.current_user.user_id
     dto = IncomeCreateDTO(**payload)
     income = service.add_income(dto)
@@ -54,7 +54,7 @@ def get_income(transaction_id):
 
 @income_blueprint.route('/<int:transaction_id>', methods=['PUT'])
 def update_income(transaction_id):
-    payload = request.get_json() or {}
+    payload = request.get_json(silent=True) or {}
     payload["user_id"] = g.current_user.user_id
     dto = IncomeCreateDTO(**payload)
     income = service.update_income(transaction_id, dto)

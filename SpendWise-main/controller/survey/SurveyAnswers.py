@@ -25,7 +25,7 @@ def get_service():
 def create_answer():
     session, service = get_service()
     try:
-        dto = SurveyAnswerCreateDTO(**request.get_json())
+        dto = SurveyAnswerCreateDTO(**(request.get_json(silent=True) or {}))
         answer = service.create(dto)
         return jsonify(SurveyAnswerResponseDTO.model_validate(answer).model_dump(mode="json")), 201
     finally:
@@ -74,7 +74,7 @@ def get_answers_by_survey(survey_id):
 def update_answer(answer_id):
     session, service = get_service()
     try:
-        answer_value = request.get_json().get("answer_value")
+        answer_value = (request.get_json(silent=True) or {}).get("answer_value")
         answer = service.update(answer_id, answer_value)
         if not answer:
             return jsonify({"error": "Answer not found"}), 404

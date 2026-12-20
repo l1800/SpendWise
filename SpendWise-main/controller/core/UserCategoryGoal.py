@@ -61,7 +61,7 @@ def get_by_user(user_id):
 def create():
     session, service = get_service()
     try:
-        data = request.get_json() or {}
+        data = request.get_json(silent=True) or {}
         data["user_id"] = g.current_user.user_id
         dto = UserCategoryGoalCreateDTO.model_validate(data)
 
@@ -76,7 +76,7 @@ def create():
 def update(id):
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
         result = service.update(id, data.get("target_amount"))
 

@@ -1,10 +1,11 @@
 # dto/Finance/FinancialForecastsDto.py
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 from typing import Optional
 
 # --- DTO ליצירה ---
-class FinancialForecastCreateDto(BaseModel):
+class FinancialForecastCreateDto(StrictInput):
     user_id: int
     category_id: int
     forecast_date: date

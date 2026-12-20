@@ -56,7 +56,7 @@ def get_by_id(summary_id):
 def create():
     session, service = get_service()
     try:
-        dto = MonthlyExpensesSummaryCreateDTO(**request.get_json())
+        dto = MonthlyExpensesSummaryCreateDTO(**(request.get_json(silent=True) or {}))
         obj = service.create(dto)
         return jsonify(
             MonthlyExpensesSummaryResponseDTO.model_validate(obj).model_dump(mode="json")
@@ -69,7 +69,7 @@ def create():
 def update(summary_id):
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         obj = service.update(summary_id, data["total_amount"])
 
         if not obj:

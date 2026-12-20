@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 
 
@@ -11,7 +12,7 @@ class ExpenseTypeDTO(BaseModel):
         from_attributes = True
 
 
-class ExpenseCreateDTO(BaseModel):
+class ExpenseCreateDTO(StrictInput):
     user_id: int
     amount: float
     date: date

@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 from typing import Optional
 
@@ -11,7 +12,7 @@ class ReportTypeDTO(BaseModel):
         from_attributes = True
 
 
-class ReportCreateDTO(BaseModel):
+class ReportCreateDTO(StrictInput):
     user_id: int
     report_type_id: int
     report_date: date

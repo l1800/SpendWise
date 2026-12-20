@@ -1,7 +1,8 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 
 
-class GoalStatusDTO(BaseModel):
+class GoalStatusDTO(StrictInput):
     status_id: int
     status_name: str
 

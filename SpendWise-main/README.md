@@ -152,19 +152,36 @@ SQL Server (smart_Encomy)
 | POST | `/assistant/ask` | שאלה לעוזר החכם |
 | GET/POST | `/savings/...` | יעדי חיסכון ותנועות |
 
-**הרשאות:** כל נתיב (למעט הרשמה/התחברות) דורש session. משק בית יכול
-לגשת רק לנתונים שלו — `user_id` בגוף הבקשה חייב להתאים למשתמש המחובר
-(`auth_controller.register_auth_middleware`).
+**הרשאות:** כל נתיב (למעט הרשמה/התחברות) דורש session, ונתיב שאינו רשום
+במפורש ב-`auth_controller.register_auth_middleware` סגור כברירת מחדל (403).
+משק בית ניגש רק לנתונים שלו — `user_id` בגוף הבקשה חייב להתאים למשתמש
+המחובר, ובנתיבי הבית (הוצאות, הכנסות, חיסכון) הוא נקבע בשרת ואינו נלקח
+מהבקשה.
+
+### חוזה הבקשות
+
+- מפתחות ה-JSON הם באנגלית, ב-`snake_case`, ומתארים את השדה: `user_id`,
+  `amount`, `date`, `category_id`, `expense_type_id`, `frequency_id`,
+  `target_amount`.
+- מבנה במעטפת אחיד לשגיאה: `{"success": false, "error": "<הודעה>", "message": "<הודעה>"}`
+  (בשגיאות פנימיות נוספים גם `reference` — מזהה קצר לחיפוש בלוג).
+- גוף הבקשה נבדק בקפדנות: מפתח שאינו מוכר מוחזר כ-400, כך שאי אפשר
+  להזריק שדות כמו `role` או `user_id` של משק בית אחר.
+- טקסט חריגה פנימי אינו מוחזר ללקוח לעולם; הפרטים המלאים נרשמים בלוג
+  (`controller/core/error_handlers.py`).
 
 ---
 
 ## בדיקות
 
-בדיקות ה-API מתבצעות דרך `app.test_client()` על בסיס נתוני הדגמה במסד.
-הרצה אחרי כל שינוי:
+```bash
+.venv/Scripts/python -m unittest discover -s tests -t .
+```
+
+הבדיקות רצות גם מול SQL Server וגם מול SQLite (זה מה ש-CI מריץ):
 
 ```bash
-.venv/Scripts/python -c "import main; c=main.app.test_client(); print(c.get('/').status_code)"
+SPENDWISE_DATABASE_URL="sqlite:///./ci-check.db" python -m unittest discover -s tests -t .
 ```
 
 ---

@@ -49,7 +49,7 @@ def get_frequency(frequency_id):
 """
 @income_frequency_blueprint.route('', methods=['POST'])
 def add_frequency():
-    dto = IncomeFrequencyDTO(**request.get_json())
+    dto = IncomeFrequencyDTO(**(request.get_json(silent=True) or {}))
 
     frequency = service.add_frequency(dto)
 
@@ -59,7 +59,7 @@ def add_frequency():
 
 @income_frequency_blueprint.route('/<int:frequency_id>', methods=['PUT'])
 def update_frequency(frequency_id):
-    dto = IncomeFrequencyDTO(**request.get_json())
+    dto = IncomeFrequencyDTO(**(request.get_json(silent=True) or {}))
 
     frequency = service.update_frequency(
         frequency_id,

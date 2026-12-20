@@ -1,8 +1,9 @@
 from pydantic import BaseModel
+from dto.core.strict_dto import StrictInput
 from datetime import date
 
 
-class IncomeCreateDTO(BaseModel):
+class IncomeCreateDTO(StrictInput):
     user_id: int
     frequency_id: int
     category_id: int

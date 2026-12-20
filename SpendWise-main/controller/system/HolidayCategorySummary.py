@@ -80,16 +80,16 @@ def get_by_user_and_category(user_id, category_id):
 def create():
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         dto = HolidayCategorySummaryCreateDTO.model_validate(data)
 
         result = service.create(dto)
 
         return jsonify(result.model_dump()), 201
 
-    except Exception as e:
+    except Exception:
         session.rollback()
-        return jsonify({"error": str(e)}), 400
+        raise
 
     finally:
         session.close()
@@ -100,7 +100,7 @@ def create():
 def update(summary_id):
     session, service = get_service()
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         change_ratio = data.get("change_ratio")
 
         result = service.update(summary_id, change_ratio)
